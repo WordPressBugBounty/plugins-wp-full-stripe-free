@@ -1,8 +1,8 @@
 <?php return array(
     'root' => array(
         'name' => 'codeinwp/wp-full-stripe',
-        'pretty_version' => '8.6.2',
-        'version' => '8.6.2.0',
+        'pretty_version' => '8.6.3',
+        'version' => '8.6.3.0',
         'reference' => null,
         'type' => 'wordpress-plugin',
         'install_path' => __DIR__ . '/../../',
@@ -11,17 +11,17 @@
     ),
     'versions' => array(
         'codeinwp/themeisle-sdk' => array(
-            'pretty_version' => '3.3.73',
-            'version' => '3.3.73.0',
-            'reference' => 'f242bafc4d216bcb1957d800bf9bde679514d137',
+            'pretty_version' => '3.3.76',
+            'version' => '3.3.76.0',
+            'reference' => 'b80276205690d54a1bd83ebe47bd3bde5921591e',
             'type' => 'library',
             'install_path' => __DIR__ . '/../codeinwp/themeisle-sdk',
             'aliases' => array(),
             'dev_requirement' => false,
         ),
         'codeinwp/wp-full-stripe' => array(
-            'pretty_version' => '8.6.2',
-            'version' => '8.6.2.0',
+            'pretty_version' => '8.6.3',
+            'version' => '8.6.3.0',
             'reference' => null,
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../../',

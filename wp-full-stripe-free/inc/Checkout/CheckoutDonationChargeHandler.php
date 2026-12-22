@@ -99,14 +99,15 @@ class CheckoutDonationChargeHandler extends CheckoutChargeHandler
     /**
      * @param \StripeWPFS\Stripe\PaymentIntent $paymentIntent
      * @param \StripeWPFS\Stripe\Customer $stripeCustomer
-     * @param boolean $isRecurringDonation
+     * @param boolean $setToDefault Whether the card becomes the customer's default: for a recurring donation whose
+     *        session may change its customer.
      *
      * @return \StripeWPFS\Stripe\PaymentMethod
      */
-    protected function setDefaultPaymentMethodFromPaymentIntent($paymentIntent, &$stripeCustomer, $isRecurringDonation = true)
+    protected function setDefaultPaymentMethodFromPaymentIntent($paymentIntent, &$stripeCustomer, $setToDefault = true)
     {
         $paymentMethod = $this->checkoutSubmissionService->retrieveStripePaymentMethodByPaymentIntent($paymentIntent);
-        if (!is_null($paymentMethod) && $isRecurringDonation) {
+        if (!is_null($paymentMethod) && $setToDefault) {
             $paymentMethod = $this->stripe->attachPaymentMethodToCustomerIfMissing(
                 $stripeCustomer,
                 $paymentMethod,
@@ -167,6 +168,7 @@ class CheckoutDonationChargeHandler extends CheckoutChargeHandler
         if (is_null($stripeCustomer)) {
             $this->logger->error(__FUNCTION__, 'Error while handling checkout donation: cannot find Stripe customer.');
         }
+        $mayUpdateCustomer = $this->mayUpdateCustomerOfSession($checkoutSession, $stripeCustomer);
 
         $subscription = null;
         $paymentIntent = null;
@@ -188,7 +190,7 @@ class CheckoutDonationChargeHandler extends CheckoutChargeHandler
                         $stripeCustomer,
                         $paymentMethod,
                         /* set to default */
-                        true
+                        $mayUpdateCustomer
                     );
                 }
             }
@@ -197,7 +199,7 @@ class CheckoutDonationChargeHandler extends CheckoutChargeHandler
             if (is_null($paymentIntent)) {
                 $this->logger->error(__FUNCTION__, 'Error while handling checkout donation: cannot find PaymentIntent on checkout session.');
             } else {
-                $paymentMethod = $this->setDefaultPaymentMethodFromPaymentIntent($paymentIntent, $stripeCustomer, $isRecurring);
+                $paymentMethod = $this->setDefaultPaymentMethodFromPaymentIntent($paymentIntent, $stripeCustomer, $isRecurring && $mayUpdateCustomer);
             }
         }
 
@@ -226,7 +228,9 @@ class CheckoutDonationChargeHandler extends CheckoutChargeHandler
             $formModel->setChargedAmount((int) $chargedAmount);
         }
 
-        $this->fixCustomerNamesAndAddresses($stripeCustomer, $paymentMethod, $checkoutSession);
+        if ($mayUpdateCustomer) {
+            $this->fixCustomerNamesAndAddresses($stripeCustomer, $paymentMethod, $checkoutSession);
+        }
         $formModel->setTransactionId($paymentIntent->id);
         $formModel->setStripePaymentMethod($paymentMethod);
         $formModel->setStripeCustomer($stripeCustomer, true);

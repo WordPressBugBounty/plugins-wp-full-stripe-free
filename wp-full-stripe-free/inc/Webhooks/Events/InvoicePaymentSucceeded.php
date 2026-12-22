@@ -31,20 +31,27 @@ class InvoicePaymentSucceeded extends InvoiceEventProcessor
 
 	protected function processEvent($event, LiveModeAwareEventProcessorContext $context)
 	{
-		$this->processSubscribersOfInvoice($event, $event->data->object->lines->data, function ($wpfsSubscriber) use ($event, $context) {
+		$installment = self::isInstallmentInvoice($event->data->object);
+		$this->processSubscribersOfInvoice($event, $event->data->object->lines->data, function ($wpfsSubscriber) use ($event, $context, $installment) {
 			// Paid at last, as after a first bank debit failed: Stripe kept billing it. Stripe can also deliver an
 			// older invoice's payment again while the subscription is past due.
 			if (Main::SUBSCRIBER_STATUS_INCOMPLETE === $wpfsSubscriber->status && $this->isSubscriptionPaidUp($wpfsSubscriber->stripeSubscriptionID, $context)) {
 				$this->db->updateIncompleteSubscriptionToRunning($wpfsSubscriber->stripeSubscriptionID);
 			}
-			if ($this->updateSubscriberWithPaymentAndEvent($wpfsSubscriber, $event)) {
+			if (!$installment) {
+				$this->logger->debug('processEvent', 'invoice bills no installment, not counted');
+			} elseif ($this->wasCountedWhenSaved($wpfsSubscriber, self::COUNTED_PAID_MARK, $event->data->object)) {
+				$this->logger->debug('processEvent', 'invoice counted when the subscriber was saved');
+			} elseif ($this->updateSubscriberWithPaymentAndEvent($wpfsSubscriber, $event)) {
 				$wpfsSubscriber = $this->findSubscriberByStripeSubscriptionId($wpfsSubscriber->stripeSubscriptionID);
 			} else {
 				// Still scheduled below, in case Stripe failed the delivery that counted the payment.
 				$this->logger->debug('processEvent', 'event already processed');
 			}
 
-			// The payment that reaches the limit lets the customer keep the period it paid for.
+			// The payment that reaches the limit lets the customer keep the period it paid for. Subscribers saved before
+			// #842 keep the counts they had, a counted $0 invoice included, so theirs can still end one payment early: by
+			// decision, the fix covers subscriptions sold after it, and they aren't recounted from Stripe.
 			if ($wpfsSubscriber->chargeMaximumCount > 0 && $wpfsSubscriber->chargeCurrentCount >= $wpfsSubscriber->chargeMaximumCount) {
 				$this->scheduleSubscriptionEnd($wpfsSubscriber, $context);
 			}

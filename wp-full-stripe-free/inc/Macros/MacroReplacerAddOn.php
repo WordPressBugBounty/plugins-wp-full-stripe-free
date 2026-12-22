@@ -30,21 +30,37 @@ trait MacroReplacerAddOn {
     }
 
     protected function replaceMacrosWithEscape($template, $escapeType ) {
-        $keys 	= $this->getDecoratedMacroKeys();
-        $values = $this->getDecoratedMacroValues();
+        return str_replace( $this->getDecoratedMacroKeys(), $this->getEscapedMacroValues( $escapeType ), $template );
+    }
 
+    /**
+     * @param string $escapeType One of the Utils::ESCAPE_TYPE_* values.
+     * @return list<string|null>
+     */
+    private function getEscapedMacroValues( $escapeType ) {
         $escapedValues = [];
-        foreach ( $values as $value ) {
+        foreach ( $this->getDecoratedMacroValues() as $value ) {
             array_push( $escapedValues, Utils::escape( $value, $escapeType ));
         }
 
-        $template = str_replace( $keys, $escapedValues, $template );
-
-        return $template;
+        return $escapedValues;
     }
 
     public function replaceMacrosWithHtmlEscape( $template ) {
         return $this->replaceMacrosWithEscape( $template, Utils::ESCAPE_TYPE_HTML );
+    }
+
+    /**
+     * For content that runs its shortcodes after the macros are filled in: a value's brackets show as typed, so a
+     * value such as a payer's name never runs a shortcode.
+     *
+     * @param string $template
+     * @return string
+     */
+    public function replaceMacrosWithHtmlEscapeInShortcodeContent( $template ) {
+        $values = str_replace( [ '[', ']' ], [ '&#91;', '&#93;' ], $this->getEscapedMacroValues( Utils::ESCAPE_TYPE_HTML ) );
+
+        return str_replace( $this->getDecoratedMacroKeys(), $values, $template );
     }
 
     abstract protected function initRawKeyValuePairs();

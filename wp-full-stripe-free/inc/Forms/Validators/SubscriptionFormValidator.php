@@ -2,6 +2,7 @@
 
 namespace ThemeIsle\WPFullPay\Forms\Validators;
 
+use ThemeIsle\WPFullPay\Forms\Models\BindingResult;
 use ThemeIsle\WPFullPay\Forms\Models\SubscriptionFormModel;
 use ThemeIsle\WPFullPay\Utils;
 
@@ -15,22 +16,9 @@ class SubscriptionFormValidator extends FormValidator {
 		parent::validateFields( $bindingResult, $formModelObject );
 		if ( $formModelObject instanceof SubscriptionFormModel ) {
 
-			if ( is_null( $formModelObject->getStripePlan() ) || ! $formModelObject->isStripePlanOnForm() ) {
-				$fieldName = $formModelObject::PARAM_WPFS_STRIPE_PLAN;
-				$fieldId = Utils::generateFormElementId( $fieldName, $formModelObject->getFormHash() );
-				$error = __( 'Invalid plan selected, check your plans and Stripe API mode.', 'wp-full-stripe-free' );
-				$bindingResult->addFieldError( $fieldName, $fieldId, $error );
-			} elseif (
-				empty( $formModelObject->getStripePaymentIntentId() )
-				&& empty( $formModelObject->getStripeSetupIntentId() )
-				&& Utils::isArchivedPrice( $formModelObject->getStripePlan() )
-			) {
-				// Stripe refuses to subscribe anyone to a plan the site owner archived, so say why before asking it.
-				// A request finishing a subscription Stripe already created goes on.
-				$fieldName = $formModelObject::PARAM_WPFS_STRIPE_PLAN;
-				$fieldId = Utils::generateFormElementId( $fieldName, $formModelObject->getFormHash() );
-				$error = __( 'This plan is no longer available. Please choose another plan.', 'wp-full-stripe-free' );
-				$bindingResult->addFieldError( $fieldName, $fieldId, $error );
+			// The client-secret request doesn't look the plan up (FormModel::isStripeLookupAllowed()).
+			if ( ! $formModelObject->getRequireFreshCaptcha() ) {
+				$this->validatePlan( $bindingResult, $formModelObject );
 			}
 
 			$quantityError = self::getQuantityError( $formModelObject->getForm(), $formModelObject->getStripePlanQuantity() );
@@ -38,6 +26,35 @@ class SubscriptionFormValidator extends FormValidator {
 				$fieldName = $formModelObject::PARAM_WPFS_STRIPE_PLAN_QUANTITY;
 				$fieldId = Utils::generateFormElementId( $fieldName, $formModelObject->getFormHash() );
 				$bindingResult->addFieldError( $fieldName, $fieldId, $quantityError );
+			}
+		}
+	}
+
+	/**
+	 * @param BindingResult $bindingResult
+	 * @param SubscriptionFormModel $formModelObject
+	 */
+	private function validatePlan( BindingResult $bindingResult, SubscriptionFormModel $formModelObject ): void {
+		if ( is_null( $formModelObject->getStripePlan() ) || ! $formModelObject->isStripePlanOnForm() ) {
+			$fieldName = $formModelObject::PARAM_WPFS_STRIPE_PLAN;
+			$fieldId = Utils::generateFormElementId( $fieldName, $formModelObject->getFormHash() );
+			$error = __( 'Invalid plan selected, check your plans and Stripe API mode.', 'wp-full-stripe-free' );
+			$bindingResult->addFieldError( $fieldName, $fieldId, $error );
+		} elseif ( empty( $formModelObject->getStripePaymentIntentId() ) && empty( $formModelObject->getStripeSetupIntentId() ) ) {
+			// A request finishing a subscription Stripe already created goes on.
+			$fieldName = $formModelObject::PARAM_WPFS_STRIPE_PLAN;
+			$fieldId = Utils::generateFormElementId( $fieldName, $formModelObject->getFormHash() );
+			if ( Utils::isArchivedPrice( $formModelObject->getStripePlan() ) ) {
+				// Stripe refuses to subscribe anyone to a plan the site owner archived, so say why before asking it.
+				$bindingResult->addFieldError( $fieldName, $fieldId, __( 'This plan is no longer available. Please choose another plan.', 'wp-full-stripe-free' ) );
+			} elseif ( ! is_int( $formModelObject->getStripePlan()->unit_amount ) ) {
+				// A plan without a fixed amount (#848) can't be charged, nor its recovery fee worked out.
+				$bindingResult->addFieldError(
+					$fieldName,
+					$fieldId,
+					/* translators: Error when the plan chosen on a subscription form has no fixed price */
+					__( 'This plan is not available. Please choose another plan.', 'wp-full-stripe-free' )
+				);
 			}
 		}
 	}

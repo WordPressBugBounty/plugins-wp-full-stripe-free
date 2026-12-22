@@ -36,7 +36,7 @@ use ThemeIsle\WPFullPay\Admin\Views\FormView;
             <input id="<?php $options[2]->id(); ?>" name="<?php $options[2]->name(); ?>" <?php $options[2]->attributes(); ?> value="<?php $options[2]->value(); ?>" <?php echo $form->redirectOnSuccess === '1' && $form->redirectToPageOrPost === '0'   ? 'checked' : ''; ?>>
             <label class="wpfs-form-check-label" for="<?php $options[2]->id(); ?>"><?php $options[2]->label(); ?></label>
             <div class="wpfs-form-check__control">
-                <input id="<?php $view->redirectUrl()->id(); ?>" name="<?php $view->redirectUrl()->name(); ?>" <?php $view->redirectUrl()->attributes(); ?> value="<?php echo $form->redirectUrl !== 'http://' ? $form->redirectUrl : ''; ?>" placeholder="<?php $view->redirectUrl()->placeholder(); ?>">
+                <input id="<?php $view->redirectUrl()->id(); ?>" name="<?php $view->redirectUrl()->name(); ?>" <?php $view->redirectUrl()->attributes(); ?> value="<?php echo esc_attr( $form->redirectUrl !== 'http://' ? $form->redirectUrl : '' ); ?>" placeholder="<?php $view->redirectUrl()->placeholder(); ?>">
             </div>
         </div>
     </div>

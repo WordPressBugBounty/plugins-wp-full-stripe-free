@@ -20,5 +20,5 @@ use ThemeIsle\WPFullPay\Admin\Views\FormView;
 </div>
 <div class="wpfs-form-group wpfs-tos-section" style="<?php echo $form->showTermsOfUse == $options[1]->value(false) ? '' : 'display: none'; ?>">
     <label for="" class="wpfs-form-label"><?php $view->termsOfServiceErrorMessage()->label(); ?></label>
-    <input id="<?php $view->termsOfServiceErrorMessage()->id(); ?>" name="<?php $view->termsOfServiceErrorMessage()->name(); ?>" class="wpfs-form-control" type="text" value="<?php echo $form->termsOfUseNotCheckedErrorMessage; ?>">
+    <input id="<?php $view->termsOfServiceErrorMessage()->id(); ?>" name="<?php $view->termsOfServiceErrorMessage()->name(); ?>" class="wpfs-form-control" type="text" value="<?php echo esc_attr( $form->termsOfUseNotCheckedErrorMessage ); ?>">
 </div>

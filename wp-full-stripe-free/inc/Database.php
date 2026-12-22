@@ -33,8 +33,52 @@ class Database {
 	const PAYMENT_BUSINESS_NAME_MAX_LENGTH = 255;
 	const PAYMENT_TAX_ID_MAX_LENGTH = 100;
 
+	/**
+	 * @var array<string,int> Widths, in characters, of the text columns the payment, subscriber, donation and saved card
+	 *      rows take from what the customer posted, or from a PaymentIntent's metadata. wpdb rejects the whole row when
+	 *      a value is longer (#845).
+	 */
+	const CUSTOMER_TEXT_COLUMN_WIDTHS = [
+		'name' => 100,
+		'email' => 255,
+		'phoneNumber' => 64,
+		'billingName' => 100,
+		'addressLine1' => 500,
+		'addressLine2' => 500,
+		'addressCity' => 500,
+		'addressState' => 255,
+		'addressZip' => 100,
+		'addressCountry' => 100,
+		'addressCountryCode' => 2,
+		'shippingName' => 100,
+		'shippingAddressLine1' => 500,
+		'shippingAddressLine2' => 500,
+		'shippingAddressCity' => 500,
+		'shippingAddressState' => 255,
+		'shippingAddressZip' => 100,
+		'shippingAddressCountry' => 100,
+		'shippingAddressCountryCode' => 2,
+		'businessName' => self::PAYMENT_BUSINESS_NAME_MAX_LENGTH,
+		'taxIdType' => 100,
+		'taxId' => self::PAYMENT_TAX_ID_MAX_LENGTH,
+		'formName' => 100,
+		'formType' => 30,
+		'ipAddressSubmit' => 64,
+		'donationFrequency' => 32,
+	];
+
 	/** Seconds a request waits for another one updating the same payment. */
 	const PAYMENT_LOCK_TIMEOUT = 5;
+
+	/**
+	 * The payments a paid charge may be recorded on, given the charge's amount and currency: one paid already, or one
+	 * holding that amount, which its draft approved. A PaymentIntent repriced after its draft was saved charges another
+	 * amount, and its draft stays unpaid (#837).
+	 */
+	const PAID_CHARGE_APPROVED = '(paid=1 OR (amount=%d AND currency=%s))';
+
+	/** Columns updatePaymentByCharge() writes; identifiers cannot be prepared before WordPress 6.2. */
+	const PAYMENT_CHARGE_COLUMNS = [ 'paid', 'captured', 'refunded', 'expired', 'last_charge_status', 'failure_code', 'failure_message' ];
 
 	/** Columns saveReport() writes; identifiers cannot be prepared before WordPress 6.2. */
 	const REPORT_COLUMNS = [ 'created_at', 'updated_at', 'currency', 'amount', 'amount_refunded', 'formId', 'formType', 'stripeSubscriptionID', 'stripePaymentIntentID', 'stripeCustomerID', 'status', 'mode' ];
@@ -299,6 +343,7 @@ class Database {
         customFields TEXT,
         termsOfUseAcceptedAt DATETIME DEFAULT NULL,
         phoneNumber VARCHAR(64),
+        afterChargeActionFired TINYINT(1) NOT NULL DEFAULT '1',
         PRIMARY KEY (subscriberID),
 		KEY stripeSubscriptionID (stripeSubscriptionID),
 		KEY stripePaymentIntentID (stripePaymentIntentID),
@@ -972,7 +1017,7 @@ class Database {
 	private function donationData( $donationFormModel, $paymentIntent, $subscription, $lastCharge, $stripePlanID, $formId, string $formType ): array {
 		$isRecurring = $donationFormModel->isRecurringDonation();
 
-		return [
+		return self::fitCustomerTextColumns( [
 			'stripeCustomerID' => $donationFormModel->getStripeCustomer()->id,
 			'stripeSubscriptionID' => $isRecurring ? $subscription->id : null,
 			'stripePaymentIntentID' => $paymentIntent->id,
@@ -1003,7 +1048,7 @@ class Database {
 			'termsOfUseAcceptedAt' => self::formatTermsOfUseAcceptedAt( $donationFormModel ),
 			'customFields' => $donationFormModel->getCustomFieldsJSON(),
 			'phoneNumber' => empty( $donationFormModel->getCardHolderPhone() ) ? null : $donationFormModel->getCardHolderPhone(),
-		];
+		] );
 	}
 
 	/**
@@ -1065,6 +1110,23 @@ class Database {
 		];
 	}
 
+	/**
+	 * Cuts the customer's values to their columns. The forms refuse longer ones, but a charge Stripe made is recorded
+	 * whatever its request posted, and the webhook fallback has only the PaymentIntent's metadata (#845).
+	 *
+	 * @param array<string,mixed> $data A row's columns.
+	 * @return array<string,mixed>
+	 */
+	public static function fitCustomerTextColumns( array $data ): array {
+		foreach ( self::CUSTOMER_TEXT_COLUMN_WIDTHS as $column => $width ) {
+			if ( isset( $data[ $column ] ) && is_string( $data[ $column ] ) ) {
+				$data[ $column ] = Utils::truncateString( $data[ $column ], $width );
+			}
+		}
+
+		return $data;
+	}
+
 	protected function getTruncatedDescriptionFromPaymentIntent( $paymentIntent ) {
 		$description = isset( $paymentIntent->description ) && ! empty( $paymentIntent->description ) ? $paymentIntent->description : '';
 
@@ -1074,10 +1136,12 @@ class Database {
 	/**
 	 * @param PaymentFormModel $paymentFormModel
 	 * @param PaymentTransactionData $transactionData
+	 * @param bool $isDraft Whether this is the draft saved before the PaymentIntent is confirmed, which leaves a paid
+	 *                      payment unchanged.
 	 * @return bool|int
 	 * @throws \Exception
 	 */
-	public function insertOrUpdatePayment( $paymentFormModel, $transactionData, $lastCharge ) {
+	public function insertOrUpdatePayment( $paymentFormModel, $transactionData, $lastCharge, bool $isDraft = false ) {
 		global $wpdb;
 
 		/** @var \StripeWPFS\Stripe\PaymentIntent */
@@ -1118,6 +1182,7 @@ class Database {
 			'taxIdType' => $paymentFormModel->getTaxIdType(),
 			'taxId' => $paymentFormModel->getTaxId(),
 		];
+		$data = self::fitCustomerTextColumns( $data );
 		// see if a payment with the same event ID already exists
 		$existingPayment = $wpdb->get_row(
 			$wpdb->prepare(
@@ -1143,13 +1208,9 @@ class Database {
 			}
 			$status = $updateData['last_charge_status'] ?? null;
 			unset( $updateData['last_charge_status'] );
-			$result = $wpdb->update(
-				$wpdb->prefix . 'fullstripe_payments',
-				$updateData,
-				[ 'eventID' => $paymentIntent->id ]
-			);
-			self::handleDbError( $result, __FUNCTION__ . '(): an error occurred during update!' );
-			$this->writePaymentChargeState( $paymentIntent->id, $flags, $status );
+			// A draft leaves a paid payment unchanged: a charge recorded since the draft read its PaymentIntent was paid at
+			// the amount the payment had then (#837).
+			$result = $this->writePaymentChargeState( $paymentIntent->id, $flags, $status, $updateData, $isDraft );
 
 		} else {
 			// if not insert
@@ -1181,11 +1242,13 @@ class Database {
 	 * @param SubscriptionTransactionData $transactionData
 	 * @param \StripeWPFS\Stripe\Charge|\stdClass|null $lastCharge The latest charge of the first invoice's PaymentIntent,
 	 *        whose refund the report shows.
+	 * @param array{invoiceCreatedCount?: int, chargeCurrentCount?: int, processedStripeEventIDs?: string} $firstInvoiceCounts
+	 *        The first invoice counted already, from InvoiceEventProcessor::countsOfFirstInvoice().
 	 * @return bool|int
 	 *
 	 * @throws \Exception
 	 */
-	public function insertSubscriber( $subscriptionFormModel, $transactionData, $lastCharge = null ) {
+	public function insertSubscriber( $subscriptionFormModel, $transactionData, $lastCharge = null, array $firstInvoiceCounts = [] ) {
 		$stripeCustomer = $subscriptionFormModel->getStripeCustomer();
 		$stripeSubscription = $subscriptionFormModel->getStripeSubscription();
 		$stripePaymentIntent = $subscriptionFormModel->getStripePaymentIntent();
@@ -1237,6 +1300,13 @@ class Database {
 			'customFields' => $subscriptionFormModel->getCustomFieldsJSON(),
 			'phoneNumber' => empty( $subscriptionFormModel->getCardHolderPhone() ) ? null : $subscriptionFormModel->getCardHolderPhone()
 		];
+		// An inline subscription is reported by the request that finishes it, which claims the row (#836). Rows written
+		// without an explicit 0, such as a Checkout subscription's or one from before the claim existed, count as reported.
+		if ( Main::FORM_TYPE_INLINE_SUBSCRIPTION === Utils::getFormType( $subscriptionFormModel->getForm() ) ) {
+			$data['afterChargeActionFired'] = 0;
+		}
+		// Saved with its counts in one insert, so a webhook finds the subscriber with them or not at all.
+		$data = self::fitCustomerTextColumns( $firstInvoiceCounts + $data );
 
 		global $wpdb;
 		$insertResult = $wpdb->insert( $wpdb->prefix . 'fullstripe_subscribers', apply_filters( 'fullstripe_insert_subscriber_data', $data ) );
@@ -1346,7 +1416,9 @@ class Database {
 	}
 
 	/**
-	 * @param $stripeSetupIntentId
+	 * Sets a subscription whose card was set up running, while it waits for that: a cancelled or ended one stays so (#836).
+	 *
+	 * @param string $stripeSetupIntentId
 	 *
 	 * @return bool|int
 	 * @throws \Exception
@@ -1355,9 +1427,10 @@ class Database {
 		global $wpdb;
 		$queryResult = $wpdb->query(
 			$wpdb->prepare(
-				"UPDATE {$wpdb->prefix}fullstripe_subscribers SET status=%s WHERE stripeSetupIntentID=%s",
+				"UPDATE {$wpdb->prefix}fullstripe_subscribers SET status=%s WHERE stripeSetupIntentID=%s AND status=%s",
 				Main::SUBSCRIBER_STATUS_RUNNING,
-				$stripeSetupIntentId
+				$stripeSetupIntentId,
+				Main::SUBSCRIBER_STATUS_INCOMPLETE
 			)
 		);
 		self::handleDbError( $queryResult, __FUNCTION__ . '(): an error occurred during update!' );
@@ -1652,22 +1725,6 @@ class Database {
 	public function cancelDonationByStripeSubscriptionId( $stripeSubscriptionID ) {
 		global $wpdb;
 		$queryResult = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}fullstripe_donations SET subscriptionStatus=%s,cancelled=NOW() WHERE stripeSubscriptionID=%s", Main::SUBSCRIBER_STATUS_CANCELLED, $stripeSubscriptionID ) );
-		self::handleDbError( $queryResult, __FUNCTION__ . '(): an error occurred during update!' );
-
-		return $queryResult;
-	}
-
-	/**
-	 * @param $stripeSubscriptionID
-	 *
-	 * @param $newQuantity
-	 *
-	 * @return false|int
-	 * @throws \Exception
-	 */
-	public function updateSubscriptionPlanByStripeSubscriptionId( $stripeSubscriptionID, $newPlanId ) {
-		global $wpdb;
-		$queryResult = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}fullstripe_subscribers SET planID=%s WHERE stripeSubscriptionID=%s", $newPlanId, $stripeSubscriptionID ) );
 		self::handleDbError( $queryResult, __FUNCTION__ . '(): an error occurred during update!' );
 
 		return $queryResult;
@@ -2018,9 +2075,9 @@ class Database {
 	}
 
 	/**
-	 * @param $stripePaymentIntentId
+	 * @param string $stripePaymentIntentId
 	 *
-	 * @return array|null|object|void
+	 * @return \stdClass|null The subscriber row, or null for none.
 	 */
 	public function findSubscriberByPaymentIntentId( $stripePaymentIntentId ) {
 		global $wpdb;
@@ -2035,9 +2092,9 @@ class Database {
 	}
 
 	/**
-	 * @param $stripeSetupIntentId
+	 * @param string $stripeSetupIntentId
 	 *
-	 * @return array|null|object|void
+	 * @return \stdClass|null The subscriber row, or null for none.
 	 */
 	public function findSubscriberBySetupIntentId( $stripeSetupIntentId ) {
 		global $wpdb;
@@ -2094,6 +2151,7 @@ class Database {
 		if ( ! is_null( $stripeSetupIntentId ) ) {
 			$data['stripeSetupIntentID'] = $stripeSetupIntentId;
 		}
+		$data = self::fitCustomerTextColumns( $data );
 
 		$insertResult = $wpdb->insert( $wpdb->prefix . 'fullstripe_card_captures', apply_filters( 'fullstripe_insert_card_data', $data ) );
 		self::handleDbError( $insertResult, __FUNCTION__ . '(): an error occurred during insert!' );
@@ -2120,7 +2178,8 @@ class Database {
 			'email' => $email,
 			'liveMode' => $liveMode,
 			'stripeCustomerId' => $stripeCustomerId,
-			'created' => current_time( 'mysql' ),
+			// In UTC, the clock the portal checks a session's age against.
+			'created' => current_time( 'mysql', true ),
 			'status' => CustomerPortalService::SESSION_STATUS_WAITING_FOR_CONFIRMATION
 		] );
 
@@ -2369,6 +2428,65 @@ class Database {
 		return $updateResult;
 	}
 
+	/**
+	 * Moves a session to another status, unless it has been ended meanwhile: an ended session stays ended.
+	 *
+	 * @return false|int The number of sessions changed.
+	 */
+	public function changeOpenCustomerPortalSessionStatus( int $cardUpdateSessionId, string $status ) {
+		global $wpdb;
+
+		$updateResult = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$wpdb->prefix}fullstripe_card_update_session SET status=%s WHERE id=%d AND status<>%s",
+				$status,
+				$cardUpdateSessionId,
+				CustomerPortalService::SESSION_STATUS_INVALIDATED
+			)
+		);
+
+		self::handleDbError( $updateResult, __FUNCTION__ . '(): an error occurred during update!' );
+
+		return $updateResult;
+	}
+
+	/**
+	 * Whether a security code was ever made for the session, which only an email sign-in does. A WordPress login opens
+	 * its sessions without one.
+	 */
+	public function hasCustomerPortalSessionSecurityCode( int $cardUpdateSessionId ): bool {
+		global $wpdb;
+
+		return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT 1 FROM {$wpdb->prefix}fullstripe_security_code WHERE sessionId=%d LIMIT 1", $cardUpdateSessionId ) );
+	}
+
+	/**
+	 * Ends the open sessions of the email that a WordPress login opened, those without a security code.
+	 *
+	 * A session still waiting for its code is left: an email sign-in writes its code just after the session. The
+	 * WordPress-login page moves its own session out of that state in the same request, then checks that its login
+	 * still exists.
+	 *
+	 * @return false|int The number of sessions ended.
+	 */
+	public function invalidateCustomerPortalSessionsOpenedByWordpressLogin( string $email ) {
+		global $wpdb;
+
+		$updateResult = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$wpdb->prefix}fullstripe_card_update_session AS s SET s.status=%s WHERE s.email=%s AND s.status IN (%s, %s) AND NOT EXISTS (SELECT 1 FROM {$wpdb->prefix}fullstripe_security_code AS c WHERE c.sessionId=s.id)",
+				CustomerPortalService::SESSION_STATUS_INVALIDATED,
+				$email,
+				CustomerPortalService::SESSION_STATUS_CONFIRMED,
+				CustomerPortalService::SESSION_STATUS_WAITING_FOR_ACCOUNT_SELECTION
+			)
+		);
+
+		self::handleDbError( $updateResult, __FUNCTION__ . '(): an error occurred during update!' );
+
+		return $updateResult;
+	}
+
 	public function findCustomerPortalSessionByHash( $cardUpdateSessionHash ) {
 		global $wpdb;
 
@@ -2505,7 +2623,9 @@ class Database {
 	public function invalidateExpiredCustomerPortalSessions( $validUntilHour ) {
 		global $wpdb;
 
-		$updateResult = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}fullstripe_card_update_session SET status=%s WHERE created < DATE_SUB(NOW(), INTERVAL %d HOUR)", CustomerPortalService::SESSION_STATUS_INVALIDATED, $validUntilHour ) );
+		// The start is in UTC, which the database's own clock may not be.
+		$startedBefore = gmdate( 'Y-m-d H:i:s', time() - $validUntilHour * HOUR_IN_SECONDS );
+		$updateResult = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}fullstripe_card_update_session SET status=%s WHERE created <= %s", CustomerPortalService::SESSION_STATUS_INVALIDATED, $startedBefore ) );
 
 		self::handleDbError( $updateResult, __FUNCTION__ . '(): an error occurred during update!' );
 
@@ -2616,6 +2736,7 @@ class Database {
 	 * @param string $stripeSetupIntentId
 	 *
 	 * @return bool
+	 * @phpstan-impure Another request may save the card between two calls.
 	 */
 	public function isCheckoutSavedCardRecorded( $stripeSetupIntentId ) {
 		global $wpdb;
@@ -2651,6 +2772,81 @@ class Database {
 		self::handleDbError( $update_result, __FUNCTION__ . '(): an error occurred during update!' );
 
 		return $update_result;
+	}
+
+	/**
+	 * Writes a charge's state onto its payment. A paid charge is written only onto a payment it may be recorded on, as
+	 * PAID_CHARGE_APPROVED says, in one statement, so that a draft saved meanwhile is compared as written.
+	 *
+	 * @param string $paymentIntentId
+	 * @param object{paid: bool, amount: int, currency: string} $charge
+	 * @param array<string,bool|int|string|null> $data The columns to set, of PAYMENT_CHARGE_COLUMNS.
+	 *
+	 * @return bool False when the payment holds another amount or currency than the paid charge, and was left as it was.
+	 * @throws \Exception
+	 */
+	public function updatePaymentByCharge( string $paymentIntentId, object $charge, array $data ): bool {
+		global $wpdb;
+
+		if ( empty( $charge->paid ) ) {
+			$this->updatePaymentByEventId( $paymentIntentId, $data );
+
+			return true;
+		}
+
+		$assignments = [];
+		$values = [];
+		foreach ( $data as $column => $value ) {
+			if ( ! in_array( $column, self::PAYMENT_CHARGE_COLUMNS, true ) ) {
+				throw new \InvalidArgumentException( __FUNCTION__ . "(): the column '{$column}' is not a charge's." );
+			}
+			if ( is_null( $value ) ) {
+				$assignments[] = "{$column}=NULL";
+			} else {
+				$assignments[] = is_string( $value ) ? "{$column}=%s" : "{$column}=%d";
+				$values[] = is_string( $value ) ? $value : (int) $value;
+			}
+		}
+		$queryResult = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$wpdb->prefix}fullstripe_payments SET " . implode( ', ', $assignments ) . ' WHERE eventID=%s AND ' . self::PAID_CHARGE_APPROVED, // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- The columns are literals of PAYMENT_CHARGE_COLUMNS.
+				array_merge( $values, [ $paymentIntentId ], self::paidChargeApprovalValues( $charge ) )
+			)
+		);
+		self::handleDbError( $queryResult, __FUNCTION__ . '(): an error occurred during update!' );
+
+		return $this->isPaidChargeApproved( $paymentIntentId, $charge );
+	}
+
+	/**
+	 * Whether the payment may record the paid charge, as PAID_CHARGE_APPROVED says; true when there is no payment.
+	 *
+	 * @param string $paymentIntentId
+	 * @param object{amount: int, currency: string} $charge
+	 *
+	 * @return bool
+	 * @phpstan-impure A draft saved meanwhile changes the payment's amount.
+	 */
+	private function isPaidChargeApproved( string $paymentIntentId, object $charge ): bool {
+		global $wpdb;
+
+		return is_null(
+			$wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT 1 FROM {$wpdb->prefix}fullstripe_payments WHERE eventID=%s AND NOT " . self::PAID_CHARGE_APPROVED, // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- The condition is a literal.
+					array_merge( [ $paymentIntentId ], self::paidChargeApprovalValues( $charge ) )
+				)
+			)
+		);
+	}
+
+	/**
+	 * @param object{amount: int, currency: string} $charge
+	 *
+	 * @return array{0: int, 1: string} The values PAID_CHARGE_APPROVED takes.
+	 */
+	private static function paidChargeApprovalValues( object $charge ): array {
+		return [ (int) $charge->amount, strtolower( (string) $charge->currency ) ];
 	}
 
 	public function getDonation( $id ) {
@@ -2706,6 +2902,34 @@ class Database {
 		return is_numeric( $claimed ) && $claimed > 0;
 	}
 
+	/**
+	 * Claims reporting an inline subscription: its after-charge action, webhook and receipt, so only one request
+	 * reports it (#836). The earliest row of the subscription is claimed: a first request sent again records a second
+	 * row for the subscription Stripe answers it with, which must not be a second claim.
+	 *
+	 * @param string $stripeSubscriptionId
+	 *
+	 * @return bool true when this caller claimed it, false when it was reported already or has no row.
+	 * @throws \Exception
+	 */
+	public function claimSubscriptionAfterChargeAction( string $stripeSubscriptionId ): bool {
+		global $wpdb;
+
+		$claimed = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$wpdb->prefix}fullstripe_subscribers SET afterChargeActionFired=1
+				  WHERE subscriberID = ( SELECT subscriberID FROM (
+				           SELECT MIN(subscriberID) AS subscriberID FROM {$wpdb->prefix}fullstripe_subscribers WHERE stripeSubscriptionID=%s
+				       ) AS earliest )
+				    AND afterChargeActionFired=0",
+				$stripeSubscriptionId
+			)
+		);
+		self::handleDbError( $claimed, __FUNCTION__ . '(): an error occurred during update!' );
+
+		return is_numeric( $claimed ) && $claimed > 0;
+	}
+
 	public function updateDonationByPaymentIntentId( $paymentIntentId, $data ) {
 		global $wpdb;
 
@@ -2741,6 +2965,24 @@ class Database {
 		self::handleDbError( $update_result, __FUNCTION__ . '(): an error occurred during update!' );
 
 		return $update_result;
+	}
+
+	/**
+	 * Gives the donation of a PaymentIntent the donor's email where the webhook recorded it with none, as it does a
+	 * recurring donation's first invoice (#836).
+	 */
+	public function fillMissingDonationEmail( string $paymentIntentId, string $email ): void {
+		global $wpdb;
+
+		$update_result = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$wpdb->prefix}fullstripe_donations SET email=%s WHERE stripePaymentIntentID=%s AND (email IS NULL OR email='')",
+				$email,
+				$paymentIntentId
+			)
+		);
+
+		self::handleDbError( $update_result, __FUNCTION__ . '(): an error occurred during update!' );
 	}
 
 	/**
@@ -3329,57 +3571,79 @@ class Database {
 	 * recorded there.
 	 *
 	 * @param string $paymentIntentId
-	 * @param object{paid: bool, captured: bool, refunded: bool, status: string, amount: int, amount_refunded: int} $charge The
+	 * @param object{paid: bool, captured: bool, refunded: bool, status: string, amount: int, currency: string, amount_refunded: int} $charge The
 	 *        payment's latest charge.
 	 *
+	 * @return bool False when the charge is paid and its payment holds another amount or currency, as
+	 *              updatePaymentByCharge() returns; the payment was left as it was.
 	 * @throws \Exception
 	 */
-	public function recordChargeState( string $paymentIntentId, object $charge ): void {
+	public function recordChargeState( string $paymentIntentId, object $charge ): bool {
 		$flags = [
 			'paid' => empty( $charge->paid ) ? 0 : 1,
 			'captured' => empty( $charge->captured ) ? 0 : 1,
 			'refunded' => empty( $charge->refunded ) ? 0 : 1,
 		];
-		$this->raiseChargeFlags( 'fullstripe_payments', 'eventID', $paymentIntentId, $flags );
+		$isPaid = 1 === $flags['paid'];
+		$this->raiseChargeFlags( 'fullstripe_payments', 'eventID', $paymentIntentId, $flags, $isPaid ? $charge : null );
 		$this->raiseChargeFlags( 'fullstripe_donations', 'stripePaymentIntentID', $paymentIntentId, $flags );
 		if ( ! empty( $charge->amount_refunded ) ) {
 			$this->saveReportRefund( $paymentIntentId, (int) $charge->amount_refunded, $this->getPaymentStatus( $charge ) );
 		}
+
+		return ! $isPaid || $this->isPaidChargeApproved( $paymentIntentId, $charge );
 	}
 
 	/**
-	 * Writes a charge's status and flags on its payment in one statement, so that a write running meanwhile sees both or
-	 * neither. The flags recorded there are kept, and so is a paid or refunded payment's status against a pending
-	 * charge, as a draft saved while the payment is confirmed writes.
+	 * Writes a payment's columns with its charge's status and flags in one statement, so that a write running meanwhile
+	 * sees all or none of them: a draft saved meanwhile cannot change the amount a paid flag is written with. The flags
+	 * recorded there are kept, and so is a paid or refunded payment's status against a pending charge, as a draft saved
+	 * while the payment is confirmed writes.
 	 *
 	 * @param string $paymentIntentId
 	 * @param array{paid: int, captured: int, refunded: int} $flags
 	 * @param string|null $status The charge's status, null to keep the payment's.
+	 * @param array<string,mixed> $columns Other columns to set.
+	 * @param bool $onlyUnpaid Whether to leave a paid payment unchanged.
 	 *
+	 * @return int|false The number of payments changed.
 	 * @throws \Exception
 	 */
-	private function writePaymentChargeState( $paymentIntentId, array $flags, $status ): void {
+	private function writePaymentChargeState( $paymentIntentId, array $flags, $status, array $columns = [], bool $onlyUnpaid = false ) {
 		global $wpdb;
 
-		if ( is_null( $status ) ) {
-			$this->raiseChargeFlags( 'fullstripe_payments', 'eventID', $paymentIntentId, $flags );
-
-			return;
+		$assignments = [];
+		$values = [];
+		foreach ( $columns as $column => $value ) {
+			if ( ! preg_match( '/^[A-Za-z0-9_]+$/', (string) $column ) ) {
+				throw new \InvalidArgumentException( __FUNCTION__ . "(): '{$column}' is not a column name." );
+			}
+			// As wpdb::update() writes them.
+			if ( is_null( $value ) ) {
+				$assignments[] = "`{$column}`=NULL";
+			} else {
+				$assignments[] = "`{$column}`=%s";
+				$values[] = $value;
+			}
 		}
-		// A pending charge has no flags set, so its status is compared with the payment's flags before or after the
-		// update alike.
+		if ( ! is_null( $status ) ) {
+			// Before the flags are set, which it reads. A pending charge has no flags set, so its status is compared with
+			// the payment's flags before or after the update alike.
+			$assignments[] = 'last_charge_status=IF(%d=1 AND (paid=1 OR refunded=1), last_charge_status, %s)';
+			$values[] = Main::STRIPE_CHARGE_STATUS_PENDING === $status ? 1 : 0;
+			$values[] = $status;
+		}
+		$assignments[] = 'paid=GREATEST(paid, %d), captured=GREATEST(captured, %d), refunded=GREATEST(refunded, %d)';
+		array_push( $values, $flags['paid'], $flags['captured'], $flags['refunded'], $paymentIntentId );
 		$queryResult = $wpdb->query(
 			$wpdb->prepare(
-				"UPDATE {$wpdb->prefix}fullstripe_payments SET last_charge_status=IF(%d=1 AND (paid=1 OR refunded=1), last_charge_status, %s), paid=GREATEST(paid, %d), captured=GREATEST(captured, %d), refunded=GREATEST(refunded, %d) WHERE eventID=%s",
-				Main::STRIPE_CHARGE_STATUS_PENDING === $status ? 1 : 0,
-				$status,
-				$flags['paid'],
-				$flags['captured'],
-				$flags['refunded'],
-				$paymentIntentId
+				"UPDATE {$wpdb->prefix}fullstripe_payments SET " . implode( ', ', $assignments ) . ' WHERE eventID=%s' . ( $onlyUnpaid ? ' AND paid=0' : '' ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- The column names are checked above.
+				$values
 			)
 		);
 		self::handleDbError( $queryResult, __FUNCTION__ . '(): an error occurred during update!' );
+
+		return $queryResult;
 	}
 
 	/**
@@ -3389,19 +3653,19 @@ class Database {
 	 * @param 'eventID'|'stripePaymentIntentID' $paymentIntentColumn
 	 * @param string $paymentIntentId
 	 * @param array{paid: int, captured: int, refunded: int} $flags
+	 * @param object{amount: int, currency: string}|null $paidCharge The paid charge the flags are of, to set them only on a
+	 *        payment that may record it, as PAID_CHARGE_APPROVED says.
 	 *
 	 * @throws \Exception
 	 */
-	private function raiseChargeFlags( $table, $paymentIntentColumn, $paymentIntentId, array $flags ): void {
+	private function raiseChargeFlags( $table, $paymentIntentColumn, $paymentIntentId, array $flags, ?object $paidCharge = null ): void {
 		global $wpdb;
 
+		$condition = is_null( $paidCharge ) ? '' : ' AND ' . self::PAID_CHARGE_APPROVED;
 		$queryResult = $wpdb->query(
 			$wpdb->prepare(
-				"UPDATE {$wpdb->prefix}{$table} SET paid=GREATEST(paid, %d), captured=GREATEST(captured, %d), refunded=GREATEST(refunded, %d) WHERE {$paymentIntentColumn}=%s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The table and column are literals.
-				$flags['paid'],
-				$flags['captured'],
-				$flags['refunded'],
-				$paymentIntentId
+				"UPDATE {$wpdb->prefix}{$table} SET paid=GREATEST(paid, %d), captured=GREATEST(captured, %d), refunded=GREATEST(refunded, %d) WHERE {$paymentIntentColumn}=%s{$condition}", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The table, column and condition are literals.
+				array_merge( [ $flags['paid'], $flags['captured'], $flags['refunded'], $paymentIntentId ], is_null( $paidCharge ) ? [] : self::paidChargeApprovalValues( $paidCharge ) )
 			)
 		);
 		self::handleDbError( $queryResult, __FUNCTION__ . '(): an error occurred during update!' );

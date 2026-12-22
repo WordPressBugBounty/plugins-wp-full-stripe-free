@@ -4,7 +4,7 @@
 
 namespace StripeWPFS\Composer\Autoload;
 
-class ComposerStaticInitb7fbfea6e7044593b48f7281a13efa7a
+class ComposerStaticInite79639ebdf6eb13f67a7c82f3059ca1c
 {
     public static $prefixLengthsPsr4 = array (
         'S' =>
@@ -398,9 +398,9 @@ class ComposerStaticInitb7fbfea6e7044593b48f7281a13efa7a
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInitb7fbfea6e7044593b48f7281a13efa7a::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInitb7fbfea6e7044593b48f7281a13efa7a::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInitb7fbfea6e7044593b48f7281a13efa7a::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInite79639ebdf6eb13f67a7c82f3059ca1c::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInite79639ebdf6eb13f67a7c82f3059ca1c::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInite79639ebdf6eb13f67a7c82f3059ca1c::$classMap;
 
         }, null, ClassLoader::class);
     }

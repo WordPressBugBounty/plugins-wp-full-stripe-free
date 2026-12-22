@@ -2,6 +2,7 @@
 
 namespace ThemeIsle\WPFullPay\Forms\Views;
 
+use ThemeIsle\WPFullPay\Exceptions\ProductWithoutFixedPriceException;
 use ThemeIsle\WPFullPay\Forms\Fields\ConfigurableFormFields;
 use ThemeIsle\WPFullPay\Forms\Fields\FormFieldConfiguration;
 use ThemeIsle\WPFullPay\Locale\Currencies;
@@ -37,6 +38,9 @@ abstract class PaymentFormView extends FormView implements PaymentFormViewConsta
 	 * @param $form
 	 */
 	public function __construct( $form, $fieldConfiguration, $stripe, $loggerService ) {
+		// Before the parent formats the first product's price into the submit button.
+		self::refuseProductsWithoutFixedPrice( $form );
+
 		parent::__construct( $form, $fieldConfiguration, $loggerService );
 
 		$this->stripe = $stripe;
@@ -55,6 +59,24 @@ abstract class PaymentFormView extends FormView implements PaymentFormViewConsta
 
 		$this->attributes = $this->getFormAttributes();
 
+	}
+
+	/**
+	 * A form saved before #848 with a product without a fixed amount can't show its price, so it isn't shown.
+	 *
+	 * @param object $form Payment form record from the database.
+	 * @throws ProductWithoutFixedPriceException
+	 */
+	private static function refuseProductsWithoutFixedPrice( $form ): void {
+		if ( Main::PAYMENT_TYPE_LIST_OF_AMOUNTS !== $form->customAmount && Main::PAYMENT_TYPE_SPECIFIED_AMOUNT !== $form->customAmount ) {
+			return;
+		}
+
+		foreach ( Utils::decodeJsonArray( $form->decoratedProducts ) as $product ) {
+			if ( ! is_int( $product->price ?? null ) ) {
+				throw ProductWithoutFixedPriceException::forForm( $form, (string) ( $product->name ?? '' ) );
+			}
+		}
 	}
 
 	protected function getCustomAmountForPricing() {

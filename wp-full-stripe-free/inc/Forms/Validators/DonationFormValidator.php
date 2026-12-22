@@ -20,6 +20,7 @@ class DonationFormValidator extends FormValidator {
 			if ( $formModelObject->isCustomAmountSelected() ) {
 				$fieldName = $formModelObject::PARAM_WPFS_CUSTOM_AMOUNT_UNIQUE;
 				$fieldId = Utils::generateFormElementId( $fieldName, $formModelObject->getFormHash() );
+				$minimum = Currencies::getMinimumCustomAmount( $formModelObject->getForm()->currency, (int) $formModelObject->getForm()->minimumDonationAmount );
 				if ( $this->isCustomAmountEmpty( $formModelObject->getCustomAmountUniqueValue() ) ) {
 					$error =
 						/* translators: Form field validation error message when custom amount is empty */
@@ -28,8 +29,8 @@ class DonationFormValidator extends FormValidator {
 				} elseif ( is_null( $formModelObject->getAmount() ) || $formModelObject->getAmount() <= 0 ) {
 					$error = $this->getInvalidCustomAmountMessage( $formModelObject->getForm() );
 					$bindingResult->addFieldError( $fieldName, $fieldId, $error );
-				} elseif ( $formModelObject->getAmount() < $formModelObject->getForm()->minimumDonationAmount ) {
-					$minimumAmount = Currencies::formatAndEscapeByForm( $formModelObject->getForm(), $formModelObject->getForm()->currency, $formModelObject->getForm()->minimumDonationAmount, false, true );
+				} elseif ( $formModelObject->getAmount() < $minimum ) {
+					$minimumAmount = Currencies::formatAndEscapeByForm( $formModelObject->getForm(), $formModelObject->getForm()->currency, $minimum, false, true );
 					$error = sprintf(
 						/* translators: Form field validation error message when custom amount is lower than the minimum donation amount */
 						__( 'The minimum donation amount is %s.', 'wp-full-stripe-free' ), $minimumAmount );

@@ -38,8 +38,43 @@ class FormValidator extends Validator {
 
 	public final function validate( $bindingResult, $formModelObject ) {
 		$this->validateForm( $bindingResult, $formModelObject );
-		if ( ! $bindingResult->hasErrors() ) {
-			$this->validateFields( $bindingResult, $formModelObject );
+		if ( $bindingResult->hasErrors() ) {
+			return;
+		}
+		// Binding looked nothing up in Stripe for a request whose captcha failed, so only that error is reported (#834).
+		if ( $formModelObject instanceof FormModel && $formModelObject->getCheckCaptchaFirst() ) {
+			$this->copyErrors( $this->checkGoogleReCaptcha( $formModelObject ), $bindingResult );
+			if ( $bindingResult->hasErrors() ) {
+				return;
+			}
+		}
+		$this->validateFields( $bindingResult, $formModelObject );
+	}
+
+	/**
+	 * Whether the request names a form and passes its captcha, checked before binding looks anything up in Stripe.
+	 *
+	 * @param FormModel $formModelObject
+	 * @return bool
+	 */
+	public function isCaptchaPassed( $formModelObject ) {
+		$formResult = new BindingResult();
+		$this->validateForm( $formResult, $formModelObject );
+
+		return ! $formResult->hasErrors() && ! $this->checkGoogleReCaptcha( $formModelObject )->hasErrors();
+	}
+
+	/**
+	 * @param BindingResult $from
+	 * @param BindingResult $to
+	 * @return void
+	 */
+	private function copyErrors( $from, $to ) {
+		foreach ( $from->getFieldErrors() as $fieldError ) {
+			$to->addFieldError( $fieldError['name'], $fieldError['id'], $fieldError['message'] );
+		}
+		foreach ( $from->getGlobalErrors() as $globalError ) {
+			$to->addGlobalError( $globalError );
 		}
 	}
 
@@ -100,7 +135,10 @@ class FormValidator extends Validator {
 	 */
 	protected function validateFields( $bindingResult, $formModelObject ) {
 		if ( $formModelObject instanceof FormModel ) {
-			if ( isset( $formModelObject->getForm()->showCouponInput ) && 1 == $formModelObject->getForm()->showCouponInput ) {
+			// The client-secret request doesn't look the coupon up (FormModel::isStripeLookupAllowed()).
+			if ( $formModelObject->getRequireFreshCaptcha() ) {
+				$formModelObject->setStripeCoupon( null );
+			} elseif ( Utils::hasCouponField( $formModelObject->getForm() ) ) {
 				if ( $formModelObject->getStripeCoupon() ) {
 					if ( false === $formModelObject->getStripeCoupon()->valid ) {
 						$fieldName = FormModel::PARAM_WPFS_COUPON;
@@ -157,7 +195,8 @@ class FormValidator extends Validator {
 					$bindingResult->addFieldError( $fieldName, $fieldId, Utils::getDefaultCouponInvalidErrorMessage() );
 				}
 			} else {
-				$formModelObject->setStripeCoupon( null );
+				// A form without the coupon field takes none, also one posted by hand (#838).
+				$formModelObject->clearStripeDiscount();
 			}
 			if ( isset( $formModelObject->getForm()->showTermsOfUse ) && 1 == $formModelObject->getForm()->showTermsOfUse ) {
 				if ( 0 == $formModelObject->getTermsOfUseAccepted() ) {
@@ -256,6 +295,32 @@ class FormValidator extends Validator {
 	 * @param FormModel $formModelObject
 	 */
 	protected function validateGoogleReCaptcha( $bindingResult, $formModelObject ) {
+		$this->copyErrors( $this->checkGoogleReCaptcha( $formModelObject ), $bindingResult );
+	}
+
+	/**
+	 * The captcha check of the request, run once per binding: Google accepts a token only once, and a submit request
+	 * checks it before binding looks anything up in Stripe (#834).
+	 *
+	 * @param FormModel $formModelObject
+	 * @return BindingResult
+	 */
+	private function checkGoogleReCaptcha( $formModelObject ) {
+		$captchaResult = $formModelObject->getCaptchaResult();
+		if ( is_null( $captchaResult ) ) {
+			$captchaResult = new BindingResult( $formModelObject->getFormHash() );
+			$this->verifyGoogleReCaptcha( $captchaResult, $formModelObject );
+			$formModelObject->setCaptchaResult( $captchaResult );
+		}
+
+		return $captchaResult;
+	}
+
+	/**
+	 * @param BindingResult $bindingResult
+	 * @param FormModel $formModelObject
+	 */
+	private function verifyGoogleReCaptcha( $bindingResult, $formModelObject ): void {
 		$validateGoogleReCaptcha = false;
 		if ( $formModelObject instanceof InlineForm ) {
 			if ( ReCaptcha::getSecureInlineForms( $this->staticContext ) ) {
@@ -315,9 +380,6 @@ class FormValidator extends Validator {
 					$bindingResult->addGlobalError( $error );
 				} elseif ( ! isset( $nonceObject->created ) || $this->olderThan( $nonceObject->created, 10 ) ) {
 					$this->logger->debug( __FUNCTION__, 'Creation time error' );
-					$bindingResult->addGlobalError( $error );
-				} elseif ( ! isset( $nonceObject->fieldHash ) || md5( json_encode( $formModelObject ) ) !== $nonceObject->fieldHash ) {
-					$this->logger->debug( __FUNCTION__, 'FieldHash error' );
 					$bindingResult->addGlobalError( $error );
 				}
 			}

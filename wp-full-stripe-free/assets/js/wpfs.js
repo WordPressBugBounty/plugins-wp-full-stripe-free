@@ -1,4 +1,4 @@
-/* global wpfsScrollToElement, wpfsScrollToFirstFieldError, wpfsGetFieldDescriptor, wpfsFieldErrorSelector, wpfsClearFieldErrors, wpfsGlobalErrorMessages, wpfsInitStepper, wpfsInitSelectmenu */
+/* global wpfsFormSettings, wpfsScrollToElement, wpfsScrollToFirstFieldError, wpfsGetFieldDescriptor, wpfsFieldErrorSelector, wpfsClearFieldErrors, wpfsGlobalErrorMessages, wpfsInitStepper, wpfsInitSelectmenu */
 jQuery.noConflict();
 ( function ( $ ) {
 	'use strict';
@@ -175,6 +175,12 @@ jQuery.noConflict();
 				payment_failed:
 					/* translators: Banner message when the customer returns from a redirect-based payment method and the payment failed */
 					__( 'Payment failed, please try again.', 'wp-full-stripe-free' ),
+				minimum_payment_amount:
+					/* translators: Form field validation error message when custom amount is less than the minimum payment amount */
+					__( 'The minimum payment amount is %s', 'wp-full-stripe-free' ),
+				minimum_donation_amount:
+					/* translators: Form field validation error message when custom amount is lower than the minimum donation amount */
+					__( 'The minimum donation amount is %s.', 'wp-full-stripe-free' ),
 			},
 			processing: {
 				title:
@@ -1249,7 +1255,8 @@ jQuery.noConflict();
 					caption = buttonTitle;
 				}
 			}
-			$form.find( 'button[type=submit]' ).html( caption );
+			// Text, as the server prints it: an admin without unfiltered_html can save markup as entities.
+			$form.find( 'button[type=submit]' ).text( caption );
 		}
 
 		function disableFormButtons( $form ) {
@@ -2179,9 +2186,12 @@ jQuery.noConflict();
 					removePaymentIntentClientSecretInput( $form );
 					removeSetupIntentIdInput( $form );
 					addPaymentIntentIdInput( $form, result );
+					// The subscription is finished only with the secret of the intent it handed out, a
+					// PaymentIntent's or a SetupIntent's (#836).
 					addPaymentIntentClientSecretInput(
 						$form,
-						data.paymentIntentClientSecret
+						data.paymentIntentClientSecret ||
+							data.setupIntentClientSecret
 					);
 					addSetupIntentIdInput( $form, result );
 					disableFormButtons( $form );
@@ -3381,22 +3391,25 @@ jQuery.noConflict();
 				'payment' === $form.data( 'wpfs-intent-type' )
 			) {
 				const amountData = findPaymentAmountData( $form );
-				const chargeAmount =
-					amountData.valid && amountData.amount > 0
-						? getChargeAmount( $form, amountData.amount )
-						: 0;
+				const chargeAmount = getPaymentChargeAmount(
+					$form,
+					amountData
+				);
 				// Stripe.js rejects an amount of 0. A fully discounted payment is submitted
 				// without Stripe, so Elements keeps its last amount.
 				if ( chargeAmount > 0 ) {
 					stripeElements.update( {
-						amount: chargeAmount,
+						amount: getElementsPaymentAmount(
+							chargeAmount,
+							amountData.currency
+						),
 						currency: amountData.currency.toLowerCase(),
 					} );
 				}
 			} else if ( stripeElements && isFirstChargeForm( $form ) ) {
 				const isPriced = isFirstChargePriced( $form );
 				const firstCharge = isPriced
-					? getFirstChargeData( $form )
+					? getElementsFirstCharge( $form )
 					: null;
 				if ( isPriced && null === firstCharge ) {
 					// The page hasn't read the plan's prices yet.
@@ -3724,6 +3737,17 @@ jQuery.noConflict();
 			$( '.wpfs-coupon-to-redeem-row', $form ).hide();
 		}
 
+		/**
+		 * @param {string} text
+		 * @return {string} HTML that shows the text as it is.
+		 */
+		function escapeHtml( text ) {
+			return String( text ).replace(
+				/[&<>"']/g,
+				( character ) => '&#' + character.charCodeAt( 0 ) + ';'
+			);
+		}
+
 		function showWrongRedeemedCouponRow(
 			$form,
 			couponName,
@@ -3733,10 +3757,11 @@ jQuery.noConflict();
 				'.wpfs-coupon-wrong-redeemed-label',
 				$form
 			).data( 'wpfs-coupon-wrong-redeemed-label' );
+			// The translated pattern is HTML; the code and the product name are text from the URL and Stripe.
 			const wrongRedeemedCouponLabel = sprintf(
 				wrongRedeemedCouponLabelPattern,
-				couponName,
-				productOrServiceName
+				escapeHtml( couponName ),
+				escapeHtml( productOrServiceName )
 			);
 			if ( debugLog ) {
 				console.log(
@@ -3766,9 +3791,10 @@ jQuery.noConflict();
 				'.wpfs-coupon-redeemed-label',
 				$form
 			).data( 'wpfs-coupon-redeemed-label' );
+			// The translated pattern is HTML; the code is text from the URL or the coupon field.
 			const redeemedCouponLabel = sprintf(
 				redeemedCouponLabelPattern,
-				couponName
+				escapeHtml( couponName )
 			);
 			if ( debugLog ) {
 				console.log(
@@ -4198,6 +4224,135 @@ jQuery.noConflict();
 			};
 
 			return amounts.gross + getRecoveryFee( $form, amounts.net );
+		}
+
+		/**
+		 * The charge of the selected amount, as the server works it out.
+		 *
+		 * @param {JQuery<HTMLFormElement>}           $form
+		 * @param {{valid: boolean, amount?: number}} amountData From findPaymentAmountData().
+		 * @return {number} In the smallest currency unit, or 0 before there is an amount.
+		 */
+		function getPaymentChargeAmount( $form, amountData ) {
+			return amountData.valid && amountData.amount > 0
+				? getChargeAmount( $form, amountData.amount )
+				: 0;
+		}
+
+		/**
+		 * The charge Elements stands for: the payment, or a subscription's first charge.
+		 *
+		 * @param {JQuery<HTMLFormElement>} $form
+		 * @return {?{amount: number, currency: string}} In the smallest currency unit, or null when
+		 * Elements sets the card up without an amount.
+		 */
+		function findElementsCharge( $form ) {
+			const mode = $form.data( 'wpfs-elements-mode' );
+			if ( 'payment' === mode ) {
+				const amountData = findPaymentAmountData( $form );
+				return {
+					amount: getPaymentChargeAmount( $form, amountData ),
+					currency: amountData.currency,
+				};
+			}
+
+			return 'subscription' === mode ? getFirstChargeData( $form ) : null;
+		}
+
+		/**
+		 * @param {JQuery<HTMLFormElement>} $form
+		 * @return {JQuery<HTMLElement>} The element carrying the currency of the selected amount.
+		 */
+		function findAmountCurrencyElement( $form ) {
+			if (
+				FORM_TYPE_INLINE_SUBSCRIPTION === $form.data( FROM_TYPE_DOM )
+			) {
+				return findSelectedPlanNode( $form );
+			}
+			const amountType = $form.data( 'wpfs-amount-type' );
+			if ( PAYMENT_TYPE_LIST_OF_AMOUNTS === amountType ) {
+				return findListOfAmountsElement( $form ).first();
+			}
+
+			return PAYMENT_TYPE_CUSTOM_AMOUNT === amountType
+				? findCustomAmountElement( $form )
+				: $form;
+		}
+
+		/**
+		 * Why the selected charge may not go to Stripe: Elements is given at least Stripe's minimum,
+		 * so a smaller charge would be taken at less than the wallet sheet shows. Null when it may.
+		 *
+		 * @param {JQuery<HTMLFormElement>} $form
+		 * @return {?string} The error message, or null.
+		 */
+		function getMinimumChargeError( $form ) {
+			const charge = findElementsCharge( $form );
+			if ( ! charge || 0 === charge.amount ) {
+				return null;
+			}
+			const minimum =
+				wpfsFormSettings.stripeMinimumChargeAmounts[
+					charge.currency.toLowerCase()
+				];
+			if ( charge.amount >= minimum ) {
+				return null;
+			}
+			const { currency, currencySymbol, zeroDecimalSupport } =
+				readAmountConfig( $form, findAmountCurrencyElement( $form ) );
+			const formattedMinimum = createCurrencyFormatter( $form ).format(
+				zeroDecimalSupport ? minimum : minimum / 100,
+				currency,
+				currencySymbol,
+				zeroDecimalSupport
+			);
+
+			return sprintf(
+				isDonationForm( $form )
+					? l10n.validation_errors.minimum_donation_amount
+					: l10n.validation_errors.minimum_payment_amount,
+				formattedMinimum
+			);
+		}
+
+		/**
+		 * The amount payment-mode Elements is given: the charge, raised to Stripe's minimum, below
+		 * which the Payment Element doesn't load. The server still validates the charge itself.
+		 *
+		 * @param {number} chargeAmount In the smallest currency unit, 0 before there is one.
+		 * @param {string} currency
+		 * @return {number} In the smallest currency unit.
+		 */
+		function getElementsPaymentAmount( chargeAmount, currency ) {
+			return Math.max(
+				chargeAmount,
+				wpfsFormSettings.stripeMinimumChargeAmounts[
+					currency.toLowerCase()
+				]
+			);
+		}
+
+		/**
+		 * The first charge subscription-mode Elements is given. A free one stays 0, for a trial or
+		 * a coupon, and any other is raised to Stripe's minimum, as in payment mode.
+		 *
+		 * @param {JQuery<HTMLFormElement>} $form
+		 * @return {?{amount: number, currency: string}} In the smallest currency unit, or null when
+		 * the page hasn't priced it.
+		 */
+		function getElementsFirstCharge( $form ) {
+			const firstCharge = getFirstChargeData( $form );
+			if ( ! firstCharge || 0 === firstCharge.amount ) {
+				return firstCharge;
+			}
+
+			return {
+				...firstCharge,
+				amount: getElementsPaymentAmount(
+					firstCharge.amount,
+					firstCharge.currency
+				),
+			};
 		}
 
 		/**
@@ -4663,8 +4818,11 @@ jQuery.noConflict();
 					addCustomAmountIndexInput( $form );
 	
 					if ( isTermsOfUseUnaccepted( $form ) ) {
-						const errorMessage = $form.data(
-							'wpfs-terms-of-use-not-checked-error-message'
+						// Admin text, shown as text like the caption.
+						const errorMessage = escapeHtml(
+							$form.data(
+								'wpfs-terms-of-use-not-checked-error-message'
+							)
 						);
 						showFieldError(
 							$form,
@@ -4991,6 +5149,18 @@ jQuery.noConflict();
 							}
 							clearFieldErrors( $form );
 							addPaymentMethodIdInput( $form, confirmResult );
+							// The card is saved only with the SetupIntent that set it up (#843). Subscription forms
+							// read a posted SetupIntent as one returning from 3-D Secure, so they don't get it.
+							if (
+								FORM_TYPE_INLINE_SAVE_CARD ===
+								$form.data( 'wpfs-form-type' )
+							) {
+								addSetupIntentIdInput( $form, confirmResult );
+								addPaymentIntentClientSecretInput(
+									$form,
+									freshClientSecret
+								);
+							}
 							submitPaymentData( $form, cardElement );
 						}
 					} else {
@@ -5044,23 +5214,6 @@ jQuery.noConflict();
 				appearance,
 			};
 
-			/**
-			 * Determines whether the current form configuration supports zero-decimal currencies and sets the amount accordingly to prevent Stripe errors for unsupported amounts.
-			 * @param {object} $form
-			 * @returns {boolean}
-			 */
-			function resolveZeroDecimalSupport( $form ) {
-				const amountType = $form.data( 'wpfs-amount-type' );
-				if ( PAYMENT_TYPE_CUSTOM_AMOUNT === amountType ) {
-					return true === findCustomAmountElement( $form ).data( 'wpfs-zero-decimal-support' );
-				}
-				if ( PAYMENT_TYPE_LIST_OF_AMOUNTS === amountType ) {
-					const $listEl = findListOfAmountsElement( $form );
-					return $listEl && $listEl.length > 0 ? true === $listEl.first().data( 'wpfs-zero-decimal-support' ) : false;
-				}
-				return true === $form.data( 'wpfs-zero-decimal-support' );
-			}
-
 			if (
 				FORM_TYPE_INLINE_PAYMENT === formType ||
 				$form.find( 'input[name="wpfs-donation-frequency"]:checked' ).val() === 'one-time' ||
@@ -5069,23 +5222,20 @@ jQuery.noConflict();
 				const amountData = findPaymentAmountData( $form );
 				const currency = amountData.currency || $form.data( 'wpfs-currency' ) || 'usd';
 				intentType = 'payment';
-				const zeroDecimalSupport = resolveZeroDecimalSupport( $form );
-				const minimumAmount = zeroDecimalSupport ? 1 : 50;
-				const chargeAmount =
-					amountData.valid && amountData.amount > 0
-						? getChargeAmount( $form, amountData.amount )
-						: 0;
+				const chargeAmount = getPaymentChargeAmount(
+					$form,
+					amountData
+				);
 				options = {
 					...options,
 					mode: intentType,
 					currency: currency.toLowerCase(),
-					// Stripe.js rejects an amount of 0, e.g. of a fully discounted payment.
-					amount: chargeAmount > 0 ? chargeAmount : minimumAmount,
+					amount: getElementsPaymentAmount( chargeAmount, currency ),
 				};
 			} else if ( FORM_TYPE_INLINE_DONATION === formType ) {
 				const amountData = findPaymentAmountData( $form );
 				const currency = amountData.valid ? amountData.currency : ( $form.data( 'wpfs-currency' ) || 'usd' );
-				const firstCharge = getFirstChargeData( $form );
+				const firstCharge = getElementsFirstCharge( $form );
 				// Subscription mode gives wallet sheets the recurring donation's first charge, which
 				// setup mode leaves at 0. The SetupIntent is still confirmed with confirmSetup().
 				options = {
@@ -5105,7 +5255,7 @@ jQuery.noConflict();
 				// Subscription mode gives wallet sheets the first charge. A plan whose first charge the page
 				// can't price keeps setup mode; syncStripeElementsAmount() switches the mode with the plan.
 				if ( isFirstChargePriced( $form ) ) {
-					const firstCharge = getFirstChargeData( $form );
+					const firstCharge = getElementsFirstCharge( $form );
 					options.mode = 'subscription';
 					options.amount = firstCharge ? firstCharge.amount : 0;
 				}
@@ -5206,6 +5356,17 @@ jQuery.noConflict();
 		 * @returns {string|null} The fresh client secret, or null on any failure.
 		 */
 		WPFS.submitStripeElement = async function ( elements, $form ) {
+			const minimumChargeError = getMinimumChargeError( $form );
+			if ( minimumChargeError ) {
+				enableFormButtons( $form );
+				hideLoadingAnimation( $form );
+				showErrorGlobalMessage(
+					$form,
+					l10n.validation_errors.invalid_payment_amount_title,
+					minimumChargeError
+				);
+				return null;
+			}
 			const submitResult = await elements.submit();
 			if ( submitResult.error ) {
 				abortWithStripeError( $form, submitResult.error );
@@ -6076,10 +6237,11 @@ jQuery.noConflict();
 									const label = $customInputField.data(
 										'wpfs-custom-input-label'
 									);
+									// Admin text, shown as text like the caption.
 									fieldErrorMessage = sprintf(
 										l10n.validation_errors
 											.mandatory_field_is_empty,
-										label
+										escapeHtml( label )
 									);
 									showFieldError(
 										$form,
@@ -6133,7 +6295,7 @@ jQuery.noConflict();
 						fieldErrorMessage = sprintf(
 							l10n.validation_errors
 								.mandatory_field_is_empty,
-							label
+							escapeHtml( label )
 						);
 						showFieldError(
 							$form,
@@ -6152,8 +6314,10 @@ jQuery.noConflict();
 								$form
 							);
 						}
-						fieldErrorMessage = $form.data(
-							'wpfs-terms-of-use-not-checked-error-message'
+						fieldErrorMessage = escapeHtml(
+							$form.data(
+								'wpfs-terms-of-use-not-checked-error-message'
+							)
 						);
 						showFieldError(
 							$form,
@@ -6278,43 +6442,45 @@ jQuery.noConflict();
 		};
 
 		WPFS.initReCaptcha = function () {
-			window.addEventListener(
-				'load',
-				function () {
-					let reCAPTCHAWidgetId;
-					let formHash;
-					const formCAPTCHAs =
-						document.getElementsByClassName( 'wpfs-form-captcha' );
+			const renderReCaptchas = function () {
+				let reCAPTCHAWidgetId;
+				let formHash;
+				const formCAPTCHAs =
+					document.getElementsByClassName( 'wpfs-form-captcha' );
+				//noinspection JSUnresolvedVariable
+				if (
+					window.grecaptcha !== 'undefined' &&
+					formCAPTCHAs !== null &&
+					formCAPTCHAs.length > 0
+				) {
 					//noinspection JSUnresolvedVariable
-					if (
-						window.grecaptcha !== 'undefined' &&
-						formCAPTCHAs !== null &&
-						formCAPTCHAs.length > 0
-					) {
-						//noinspection JSUnresolvedVariable
-						googleReCAPTCHA = window.grecaptcha;
-						Array.prototype.forEach.call(
-							formCAPTCHAs,
-							function ( element ) {
-								formHash = element.getAttribute(
-									'data-wpfs-form-hash'
-								);
-								//noinspection JSUnresolvedVariable
-								reCAPTCHAWidgetId = googleReCAPTCHA.render(
-									element,
-									{
-										sitekey:
-											wpfsFormSettings.googleReCaptchaSiteKey,
-									}
-								);
-								reCAPTCHAWidgetIds[ formHash ] =
-									reCAPTCHAWidgetId;
-							}
-						);
-					}
-				},
-				true
-			);
+					googleReCAPTCHA = window.grecaptcha;
+					Array.prototype.forEach.call(
+						formCAPTCHAs,
+						function ( element ) {
+							formHash = element.getAttribute(
+								'data-wpfs-form-hash'
+							);
+							//noinspection JSUnresolvedVariable
+							reCAPTCHAWidgetId = googleReCAPTCHA.render(
+								element,
+								{
+									sitekey:
+										wpfsFormSettings.googleReCaptchaSiteKey,
+								}
+							);
+							reCAPTCHAWidgetIds[ formHash ] = reCAPTCHAWidgetId;
+						}
+					);
+				}
+			};
+			// This runs once the DOM is ready, which can be after the page loaded when nothing
+			// was left to load; reCAPTCHA's script has loaded by then too.
+			if ( 'complete' === document.readyState ) {
+				renderReCaptchas();
+			} else {
+				window.addEventListener( 'load', renderReCaptchas, true );
+			}
 		};
 
 		WPFS.initPlanRadioButton = function () {

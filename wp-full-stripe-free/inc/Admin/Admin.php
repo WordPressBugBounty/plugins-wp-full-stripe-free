@@ -31,6 +31,7 @@ use ThemeIsle\WPFullPay\Logging\LoggerService;
 use ThemeIsle\WPFullPay\Mailer\Mailer;
 use ThemeIsle\WPFullPay\Main;
 use ThemeIsle\WPFullPay\Options;
+use ThemeIsle\WPFullPay\Shortcode;
 use ThemeIsle\WPFullPay\Stripe;
 use ThemeIsle\WPFullPay\Utils;
 use ThemeIsle\WPFullPay\Webhooks\EventHandler;
@@ -748,7 +749,7 @@ class Admin {
 	}
 
 	function getSubscriptionDetails() {
-		$this->validate_request( $_POST );
+		$this->validate_request( $_POST, false );
 
 		$id = $_POST['id'];
 
@@ -1160,7 +1161,7 @@ class Admin {
 	}
 
 	function getPaymentDetails() {
-		$this->validate_request( $_POST );
+		$this->validate_request( $_POST, false );
 
 		$id = $_POST['id'];
 
@@ -1258,7 +1259,7 @@ class Admin {
 	}
 
 	function getDonationDetails() {
-		$this->validate_request( $_POST );
+		$this->validate_request( $_POST, false );
 
 		$id = $_POST['id'];
 
@@ -1593,7 +1594,7 @@ class Admin {
 	}
 
 	function getSavedCardDetails() {
-		$this->validate_request( $_POST );
+		$this->validate_request( $_POST, false );
 
 		$id = $_POST['id'];
 
@@ -2049,6 +2050,11 @@ class Admin {
 		$onetimePrices = $this->stripe->getOnetimePrices();
 
 		foreach ( $onetimePrices as $onetimePrice ) {
+			// Forms only sell prices with a fixed amount (#848).
+			if ( ! is_int( $onetimePrice->unit_amount ) ) {
+				continue;
+			}
+
 			$product = new \StdClass;
 
 			$product->stripePriceId = $onetimePrice->id;
@@ -2063,7 +2069,7 @@ class Admin {
 	}
 
 	public function getOnetimeProducts() {
-		$this->validate_request( $_POST );
+		$this->validate_request( $_POST, false );
 
 		$this->sendActionResult(
 			function () {
@@ -2102,7 +2108,7 @@ class Admin {
 	}
 
 	public function getTaxRates() {
-		$this->validate_request( $_POST );
+		$this->validate_request( $_POST, false );
 
 		$this->sendActionResult(
 			function () {
@@ -2147,6 +2153,10 @@ class Admin {
 			return false;
 		}
 		if ( $recurringPrice->recurring->usage_type === 'metered' ) {
+			return false;
+		}
+		// Forms only sell prices with a fixed amount (#848).
+		if ( ! is_int( $recurringPrice->unit_amount ) ) {
 			return false;
 		}
 
@@ -2215,7 +2225,7 @@ class Admin {
 	}
 
 	public function getRecurringProducts() {
-		$this->validate_request( $_POST );
+		$this->validate_request( $_POST, false );
 
 		$this->sendActionResult(
 			function () {
@@ -2327,7 +2337,12 @@ class Admin {
 	public static function getSubscriptionAmountLabel( $context, $subscription, $stripePlan ) {
 		$amountLabel = '';
 
-		if ( ! is_null( $stripePlan ) ) {
+		if ( ! is_null( $stripePlan ) && ! is_int( $stripePlan->unit_amount ) ) {
+			// A plan without a fixed amount (#848), such as one set in the Stripe Dashboard.
+			$amountLabel =
+				/* translators: Shown instead of the amount of a subscription whose Stripe price has no fixed amount */
+				__( 'No fixed price', 'wp-full-stripe-free' );
+		} elseif ( ! is_null( $stripePlan ) ) {
 			$formattedAmount = Currencies::formatAndEscape( $context, $stripePlan->currency, $stripePlan->unit_amount );
 
 			if ( $subscription->quantity > 1 ) {
@@ -2430,15 +2445,19 @@ class Admin {
 
 	/**
 	 * Redirection for onboarding wizard.
-	 * 
+	 *
+	 * Only for an administrator in a browser; any other request leaves the redirect for them. WP-CLI 3.0 runs
+	 * admin_init as an administrator for `wp plugin` and `wp theme` commands, where the exit ended the command
+	 * with nothing done (#853), and admin-post.php runs it for logged-out requests too.
+	 *
 	 * @return void
 	 */
 	public function maybeRedirect() {
-		if ( 'yes' !== get_option( Main::ONBOARDING_WIZARD_OPTION_NAME, 'no' ) ) {
+		if ( ( defined( 'WP_CLI' ) && WP_CLI ) || wp_doing_ajax() || ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
 
-		if ( defined( 'DOING_AJAX' ) && DOING_AJAX ) {
+		if ( 'yes' !== get_option( Main::ONBOARDING_WIZARD_OPTION_NAME, 'no' ) ) {
 			return;
 		}
 
@@ -2455,13 +2474,16 @@ class Admin {
 	 * Form preview.
 	 */
 	public function previewForm() {
-		$this->validate_request( $_GET );
+		$this->validate_request( $_GET, false );
 
 		if ( ! defined( 'DOING_AJAX' ) || ! DOING_AJAX ) {
 			wp_die( esc_html__( 'Invalid request', 'wp-full-stripe-free' ) );
 		}
 
-		$shortcode      = isset( $_GET['shortcode'] ) ? wp_unslash( $_GET['shortcode'] ) : '';
+		$shortcode = self::previewShortcode( isset( $_GET['shortcode'] ) ? wp_unslash( $_GET['shortcode'] ) : '' );
+		if ( is_null( $shortcode ) ) {
+			wp_die( esc_html__( 'Invalid request', 'wp-full-stripe-free' ), '', 400 );
+		}
 		$stylesheet_url = get_stylesheet_uri();
 
 		?>
@@ -2488,6 +2510,21 @@ class Admin {
 		</html>
 		<?php
 		exit;
+	}
+
+	/**
+	 * The shortcode of the plugin form the requested shortcode names, rebuilt from its name and type, so the preview
+	 * runs no other shortcode.
+	 *
+	 * @param mixed $requested The shortcode the form list sends.
+	 */
+	private static function previewShortcode( $requested ): ?string {
+		$pattern = '/^\[' . Main::SHORTCODE_FULLSTRIPE_FORM . '\s+name="([\w\-]+)"\s+type="([a-z_]+)"\s*\]$/';
+		if ( ! is_string( $requested ) || 1 !== preg_match( $pattern, trim( $requested ), $matches ) || ! FormTypes::exists( $matches[2] ) ) {
+			return null;
+		}
+
+		return sprintf( Shortcode::SHORTCODE_PATTERN, $matches[1], $matches[2] );
 	}
 
 	/**
@@ -2560,9 +2597,11 @@ class Admin {
 	/**
 	 * Validate AJAX request.
 	 * @param array<string, mixed> $post
+	 * @param bool $changesState Whether the request changes anything. A demo site lets any logged-in user in, and keeps
+	 *                           what it has.
 	 * @return void
 	 */
-	private function validate_request( $post ) {
+	private function validate_request( $post, bool $changesState = true ) {
 		$capability = 'manage_options';
 		if ( Utils::isDemoMode() ) {
 			$capability = 'read';
@@ -2574,6 +2613,16 @@ class Admin {
 
 		if ( ! isset( $post['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $post['nonce'] ) ), 'wp-full-stripe-admin-nonce' ) ) {
 			wp_send_json_error( [ 'message' => __( 'Invalid nonce.', 'wp-full-stripe-free' ) ], 400 );
+		}
+
+		if ( $changesState && Utils::isDemoMode() ) {
+			// Answered like a failed action, which the admin pages show to the visitor.
+			wp_send_json(
+				[
+					'success' => false,
+					'msg' => __( 'Changes are not saved in demo mode.', 'wp-full-stripe-free' ),
+				]
+			);
 		}
 	}
 

@@ -893,6 +893,168 @@ class Currencies {
 		];
 	}
 
+	/**
+	 * The lowest amount Stripe Elements accepts in payment mode, per currency, in the smallest unit.
+	 * Stripe's documented minimum where it lists one; otherwise about 1 USD, which stays above
+	 * Stripe's 0.50 USD equivalent if the currency loses half its value.
+	 *
+	 * @link https://docs.stripe.com/currencies#minimum-and-maximum-charge-amounts
+	 *
+	 * @return array<string, positive-int> Keyed like getAvailableCurrencies().
+	 */
+	public static function getStripeMinimumChargeAmounts(): array {
+		return [
+			'aed' => 200,
+			'afn' => 7000,
+			'all' => 10000,
+			'amd' => 40000,
+			'ang' => 200,
+			'aoa' => 100000,
+			'ars' => 50,
+			'aud' => 50,
+			'awg' => 200,
+			'azn' => 200,
+			'bam' => 200,
+			'bbd' => 200,
+			'bdt' => 12500,
+			'bgn' => 200,
+			'bif' => 3000,
+			'bmd' => 100,
+			'bnd' => 200,
+			'bob' => 700,
+			'brl' => 50,
+			'bsd' => 100,
+			'bwp' => 1500,
+			'bzd' => 200,
+			'cad' => 50,
+			'cdf' => 300000,
+			'chf' => 50,
+			'clp' => 1000,
+			'cny' => 800,
+			'cop' => 50,
+			'crc' => 55000,
+			'cve' => 10000,
+			'czk' => 1500,
+			'djf' => 200,
+			'dkk' => 250,
+			'dop' => 6500,
+			'dzd' => 14000,
+			'egp' => 6000,
+			'etb' => 20000,
+			'eur' => 50,
+			'fjd' => 300,
+			'fkp' => 100,
+			'gbp' => 30,
+			'gel' => 300,
+			'gip' => 100,
+			'gmd' => 7500,
+			'gnf' => 9000,
+			'gtq' => 800,
+			'gyd' => 21000,
+			'hkd' => 400,
+			'hnl' => 3000,
+			'hrk' => 800,
+			'htg' => 14000,
+			'huf' => 17500,
+			'idr' => 50,
+			'ils' => 50,
+			'inr' => 50,
+			'isk' => 15000,
+			'jmd' => 16000,
+			'jpy' => 50,
+			'kes' => 13000,
+			'kgs' => 9000,
+			'khr' => 410000,
+			'kmf' => 450,
+			'krw' => 50,
+			'kyd' => 100,
+			'kzt' => 55000,
+			'lak' => 2200000,
+			'lbp' => 9000000,
+			'lkr' => 31000,
+			'lrd' => 20000,
+			'lsl' => 2000,
+			'mad' => 1000,
+			'mdl' => 1800,
+			'mga' => 5000,
+			'mkd' => 6000,
+			'mnt' => 350000,
+			'mop' => 900,
+			'mro' => 40000,
+			'mur' => 5000,
+			'mvr' => 1600,
+			'mwk' => 180000,
+			'mxn' => 1000,
+			'myr' => 200,
+			'mzn' => 6500,
+			'nad' => 2000,
+			'ngn' => 200000,
+			'nio' => 4000,
+			'nok' => 300,
+			'npr' => 15000,
+			'nzd' => 50,
+			'pab' => 100,
+			'pen' => 400,
+			'pgk' => 500,
+			'php' => 50,
+			'pkr' => 30000,
+			'pln' => 200,
+			'pyg' => 8000,
+			'qar' => 400,
+			'ron' => 200,
+			'rsd' => 11000,
+			'rub' => 50,
+			'rwf' => 1500,
+			'sar' => 400,
+			'sbd' => 900,
+			'scr' => 1500,
+			'sek' => 300,
+			'sgd' => 50,
+			'shp' => 100,
+			'sll' => 2500000,
+			'sos' => 60000,
+			'std' => 2500000,
+			'srd' => 5000,
+			'svc' => 900,
+			'szl' => 2000,
+			'thb' => 1000,
+			'tjs' => 1100,
+			'top' => 300,
+			'try' => 5000,
+			'ttd' => 700,
+			'twd' => 3500,
+			'tzs' => 270000,
+			'uah' => 4500,
+			'ugx' => 400000,
+			'usd' => 50,
+			'uyu' => 4500,
+			'uzs' => 1300000,
+			'vnd' => 26000,
+			'vuv' => 120,
+			'wst' => 300,
+			'xaf' => 650,
+			'xcd' => 300,
+			'xof' => 650,
+			'xpf' => 110,
+			'yer' => 60000,
+			'zar' => 50,
+			'zmw' => 3000,
+		];
+	}
+
+	/**
+	 * The lowest custom amount a form accepts: its own minimum, raised to Stripe's, so the amount
+	 * Elements is given always equals the charge.
+	 *
+	 * @param string $currency
+	 * @param int    $formMinimum In the smallest currency unit.
+	 *
+	 * @return int In the smallest currency unit.
+	 */
+	public static function getMinimumCustomAmount( string $currency, int $formMinimum ): int {
+		return max( $formMinimum, self::getStripeMinimumChargeAmounts()[ strtolower( $currency ) ] ?? 0 );
+	}
+
     /**
      * @deprecated
      *

@@ -53,14 +53,22 @@ abstract class SubscriptionFormModel extends FormModel
 		$this->__productName = '';
 
 		$form = $this->getFormFromDatabase();
-		$this->setForm($form);
+		// No form: the validator refuses the request.
+		if (!is_null($form)) {
+			$this->setForm($form);
 
-		$this->prepareStripePlan();
-		$this->prepareStripeCouponAndProduct();
+			if ($this->isStripeLookupAllowed()) {
+				$this->prepareStripePlan();
+				$this->prepareStripeCouponAndProduct();
+			}
+		}
 
 		if (isset($this->__validator)) {
 			$this->__validator->validate($bindingResult, $this);
 		}
+		// Validation drops them before it checks the tax fields. Also a request whose validation stops earlier, such as
+		// one completing a charged draft after its captcha expired, takes no tax ID the form doesn't collect.
+		$this->dropUncollectedTaxId();
 
 		$this->afterBind();
 

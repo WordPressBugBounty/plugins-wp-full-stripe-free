@@ -217,10 +217,10 @@ class EventHandler
 	{
 		$this->logger->debug(__FUNCTION__, 'CALLED');
 
-		$auth_token = empty($_REQUEST['auth_token']) ? '' : $_REQUEST['auth_token'];
+		$auth_token = isset($_REQUEST['auth_token']) && is_string($_REQUEST['auth_token']) ? $_REQUEST['auth_token'] : '';
 		$web_hook_token = self::getWebhookToken($this->staticContext);
 
-		if ($web_hook_token !== $auth_token) {
+		if (!is_string($web_hook_token) || '' === $web_hook_token || !hash_equals($web_hook_token, $auth_token)) {
 			$this->logger->debug(__FUNCTION__, 'Authentication failed, abort.');
 
 			// return HTTP Unauthorized

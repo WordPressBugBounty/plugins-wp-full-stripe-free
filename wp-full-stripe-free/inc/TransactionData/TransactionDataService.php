@@ -288,12 +288,13 @@ class TransactionDataService {
 	}
 
 	/**
-	 * Generates a random key currently not in use as a transient key.
+	 * Generates a random key currently not in use as a transient key. The key is all that protects the payer's
+	 * details on the thank-you page, so it comes from a cryptographically secure source.
 	 */
 	private function generateKey() {
 		$key = null;
 		do {
-			$key = self::KEY_PREFIX . crypt( strval( round( microtime( true ) * 1000 ) ), strval( rand() ) );
+			$key = self::KEY_PREFIX . bin2hex( random_bytes( 16 ) );
 		} while ( get_transient( $key ) !== false );
 
 		return $key;

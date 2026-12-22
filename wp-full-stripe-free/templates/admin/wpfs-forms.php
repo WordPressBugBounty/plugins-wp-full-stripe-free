@@ -12,10 +12,11 @@ use ThemeIsle\WPFullPay\Main;
         <?php include('partials/wpfs-header-with-create-button.php'); ?>
         <?php include('partials/wpfs-announcement.php'); ?>
 
-        <form name="wpfs-search-forms" action="<?php echo $pageUrl; ?>" method="post">
+        <form name="wpfs-search-forms" action="<?php echo esc_url( $pageUrl ); ?>" method="post">
+            <?php wp_nonce_field( Menu::NONCE_ACTION_FORMS_FILTER, Menu::PARAM_NAME_FORMS_FILTER_NONCE, false ); ?>
             <div class="wpfs-page-controls">
                 <div class="wpfs-form-search wpfs-page-controls__control wpfs-page-controls__control--w320 js-form-search">
-                    <input class="wpfs-form-control wpfs-form-search__input js-form-list-name-filter" type="text" name="<?php echo Menu::PARAM_NAME_FORM_TEXT_FILTER ?>" value="<?php echo !empty( $textFilter ) ? $textFilter : "";  ?>" placeholder="<?php esc_attr_e( 'Search...', 'wp-full-stripe-free' ); ?>">
+                    <input class="wpfs-form-control wpfs-form-search__input js-form-list-name-filter" type="text" name="<?php echo Menu::PARAM_NAME_FORM_TEXT_FILTER ?>" value="<?php echo esc_attr( (string) $textFilter ); ?>" placeholder="<?php esc_attr_e( 'Search...', 'wp-full-stripe-free' ); ?>">
                     <button class="wpfs-form-search__btn">
                         <span class="wpfs-icon-search"></span>
                     </button>

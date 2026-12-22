@@ -12,17 +12,17 @@ use ThemeIsle\WPFullPay\Locale\Currencies;
 
 <div class="wpfs-report-card">
     <h3 class="wpfs-report-card-title"><?php esc_html_e( 'Total Donations for Period', 'wp-full-stripe-free' ); ?></h3>
-    <p class="wpfs-report-card-value"><?php echo $data->total_donations; ?></p>
+    <p class="wpfs-report-card-value"><?php echo esc_html( $data->total_donations ); ?></p>
 </div>
 
 <div class="wpfs-report-cards">
     <div class="wpfs-report-card">
         <h3 class="wpfs-report-card-title"><?php esc_html_e( 'Average Donation Amount', 'wp-full-stripe-free' ); ?></h3>
-        <p class="wpfs-report-card-value"><?php echo $data->average_donation; ?></p>
+        <p class="wpfs-report-card-value"><?php echo esc_html( $data->average_donation ); ?></p>
     </div>
     <div class="wpfs-report-card">
         <h3 class="wpfs-report-card-title"><?php esc_html_e( 'Total Number of Donations', 'wp-full-stripe-free' ); ?></h3>
-        <p class="wpfs-report-card-value"><?php echo $data->donations_count; ?></p>
+        <p class="wpfs-report-card-value"><?php echo esc_html( $data->donations_count ); ?></p>
     </div>
 </div>
 
@@ -41,8 +41,8 @@ use ThemeIsle\WPFullPay\Locale\Currencies;
             <?php foreach( $data->donations as $donation ) : ?>
                 <tr>
                     <td><?php echo esc_html( wp_date( 'M d, Y', strtotime( $donation->created_at . ' UTC' ), new DateTimeZone( 'UTC' ) ) ); ?></td>
-                    <td><?php echo $stripe->getCustomerName( $donation->stripeCustomerID ); ?></td>
-                    <td><?php echo Currencies::format_amount_with_currency( $donation->currency, $donation->net_amount ); ?></td>
+                    <td><?php echo esc_html( $stripe->getCustomerName( $donation->stripeCustomerID ) ); ?></td>
+                    <td><?php echo esc_html( Currencies::format_amount_with_currency( $donation->currency, $donation->net_amount ) ); ?></td>
                 </tr>
             <?php endforeach; ?>
 
@@ -68,9 +68,9 @@ use ThemeIsle\WPFullPay\Locale\Currencies;
             <tbody>
             <?php foreach( $data->top_donors as $donors ) : ?>
                 <tr>
-                    <td><?php echo $stripe->getCustomerName( $donors->stripeCustomerID ); ?></td>
-                    <td><?php echo Currencies::format_amount_with_currency( $donors->currency, $donors->total ); ?></td>
-                    <td><?php echo Currencies::format_amount_with_currency( $donors->currency, $donors->average ); ?></td>
+                    <td><?php echo esc_html( $stripe->getCustomerName( $donors->stripeCustomerID ) ); ?></td>
+                    <td><?php echo esc_html( Currencies::format_amount_with_currency( $donors->currency, $donors->total ) ); ?></td>
+                    <td><?php echo esc_html( Currencies::format_amount_with_currency( $donors->currency, $donors->average ) ); ?></td>
                 </tr>
             <?php endforeach; ?>
 

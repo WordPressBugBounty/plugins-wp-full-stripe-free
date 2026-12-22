@@ -25,6 +25,8 @@
             <div class="wpfs-form-actions">
                 <?php if ( $ex instanceof \ThemeIsle\WPFullPay\Exceptions\StripeTaxBehaviorException ): ?>
                     <a target="_blank" rel="noopener noreferrer" class="wpfs-btn wpfs-btn-primary wpfs-mr-2" href="<?php echo esc_url( \ThemeIsle\WPFullPay\Admin\StripeTaxBehaviorNotice::getStripeTaxSettingsUrl() ); ?>"><?php esc_html_e( 'Open Stripe Tax settings', 'wp-full-stripe-free' ); ?></a>
+                <?php elseif ( $ex instanceof \ThemeIsle\WPFullPay\Exceptions\ProductWithoutFixedPriceException ): ?>
+                    <a target="_blank" class="wpfs-btn wpfs-btn-primary wpfs-mr-2" href="<?php echo esc_url( $ex->getEditUrl() ); ?>"><?php esc_html_e( 'Edit form', 'wp-full-stripe-free' ); ?></a>
                 <?php else: ?>
                     <a target="_blank" class="wpfs-btn wpfs-btn-primary wpfs-mr-2" href="<?php echo esc_url( admin_url( 'admin.php?page=wpfs-settings-stripe' ) ); ?>"><?php esc_html_e( 'Go to Settings', 'wp-full-stripe-free' ); ?></a>
                 <?php endif; ?>

@@ -85,7 +85,9 @@ abstract class FormModel implements Binder {
 		$this->webhook = $this->getSanitizedArrayParam( $postData, FormViewConstants::FIELD_FORM_WEBHOOK );
 
 		$this->showTermsOfUse = $this->getSanitizedArrayParam( $postData, FormViewConstants::FIELD_FORM_SHOW_TERMS_OF_SERVICE, 0 );
-		$this->termsOfUseLabel = $this->getArrayParam( $postData, FormViewConstants::FIELD_FORM_TERMS_OF_SERVICE_LABEL );
+		// HTML the public form prints, filtered like post content because an admin may lack unfiltered_html.
+		$termsOfUseLabel = $this->getArrayParam( $postData, FormViewConstants::FIELD_FORM_TERMS_OF_SERVICE_LABEL );
+		$this->termsOfUseLabel = is_string( $termsOfUseLabel ) ? CustomFields::sanitizeHtmlContent( $termsOfUseLabel ) : $termsOfUseLabel;
 		$this->termsOfUseErrorMessage = $this->getSanitizedArrayParam( $postData, FormViewConstants::FIELD_FORM_TERMS_OF_SERVICE_ERROR );
 
 		$this->inheritLocale = $this->getSanitizedArrayParam( $postData, FormViewConstants::FIELD_FORM_INHERIT_LOCALE, 0 );

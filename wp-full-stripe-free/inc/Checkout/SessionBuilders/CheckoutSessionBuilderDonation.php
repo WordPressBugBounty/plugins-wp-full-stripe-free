@@ -77,9 +77,7 @@ class CheckoutSessionBuilderDonation extends CheckoutSessionBuilder {
 
 		$sessionData['line_items'] = [ $lineItem ];
 		// Completion records this amount, not the preset as edited since.
-		$sessionData['metadata'] = [
-			DonationFormModel::METADATA_KEY_DONATION_AMOUNT => (string) (int) $amount,
-		];
+		$sessionData['metadata'][ DonationFormModel::METADATA_KEY_DONATION_AMOUNT ] = (string) (int) $amount;
 
 		if ( $recoveryFee && ! empty( $recoveryFeeData ) ) {
 			$recoveryFeeLineItem = [

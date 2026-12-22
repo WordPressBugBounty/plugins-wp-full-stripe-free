@@ -11,6 +11,7 @@ use ThemeIsle\WPFullPay\Pricing\RecoveryFee;
 use ThemeIsle\WPFullPay\Results\ChargeResult;
 use ThemeIsle\WPFullPay\TransactionData\SubscriptionTransactionData;
 use ThemeIsle\WPFullPay\TransactionData\TransactionDataService;
+use ThemeIsle\WPFullPay\Webhooks\InvoiceEventProcessor;
 
 class CheckoutSubscriptionChargeHandler extends CheckoutChargeHandler
 {
@@ -354,19 +355,22 @@ class CheckoutSubscriptionChargeHandler extends CheckoutChargeHandler
         $stripePaymentIntent = $this->checkoutSubmissionService->findPaymentIntentInCheckoutSession($checkoutSession);
         $stripeSetupIntent = $this->checkoutSubmissionService->findSetupIntentInCheckoutSession($checkoutSession);
         $paymentMethod = $this->extractPaymentMethod($stripePaymentIntent, $stripeSetupIntent);
+        $mayUpdateCustomer = $this->mayUpdateCustomerOfSession($checkoutSession, $stripeCustomer);
 
         if (!is_null($paymentMethod)) {
             $paymentMethod = $this->stripe->attachPaymentMethodToCustomerIfMissing(
                 $stripeCustomer,
                 $paymentMethod,
                 /* set to default */
-                true
+                $mayUpdateCustomer
             );
         }
 
         $ctx = $this->getContextDataFromStripeObjects($checkoutSession, $stripeCustomer);
 
-        $this->fixCustomerNamesAndAddresses($stripeCustomer, $paymentMethod, $checkoutSession);
+        if ($mayUpdateCustomer) {
+            $this->fixCustomerNamesAndAddresses($stripeCustomer, $paymentMethod, $checkoutSession);
+        }
         $formModel->setStripeCustomer($stripeCustomer, true);
         $formModel->setStripePaymentMethod($paymentMethod);
         $formModel->setStripePaymentIntent($stripePaymentIntent);
@@ -384,18 +388,27 @@ class CheckoutSubscriptionChargeHandler extends CheckoutChargeHandler
 
         $this->setMetadataForSubscription($stripeSubscription, $formModel);
 
+        // The customer pays before coming back, so the first invoice's webhooks have usually come and found no subscriber.
+        // Only the latest invoice is counted: a subscription first recorded after a renewal misses its first payment,
+        // which is accepted.
+        $firstInvoice = is_object($stripeSubscription->latest_invoice ?? null) ? $stripeSubscription->latest_invoice : null;
+        $firstInvoiceCounts = InvoiceEventProcessor::countsOfFirstInvoice($firstInvoice);
         if (isset($stripePaymentIntent)) {
             // Its report from Stripe's latest charge, so that a refund recorded meanwhile is kept. When Stripe can't be read
             // or another request holds the payment too long, this fails: the submission stays pending, and the recovery
             // records it later.
-            LatestCharge::write($this->db, $this->stripe, $stripePaymentIntent->id, function ($latestCharge) use ($formModel, $transactionData, $stripePaymentIntent) {
-                $this->db->insertSubscriber($formModel, $transactionData, $latestCharge ?? LatestCharge::expandedOf($stripePaymentIntent));
+            LatestCharge::write($this->db, $this->stripe, $stripePaymentIntent->id, function ($latestCharge) use ($formModel, $transactionData, $stripePaymentIntent, $firstInvoice, &$firstInvoiceCounts) {
+                // A bank debit that cleared since the subscription was read was paid meanwhile, and its webhook found no
+                // subscriber. Read again here, the payment can still clear before the insert, which is accepted.
+                $firstInvoiceCounts = InvoiceEventProcessor::countsOfFirstInvoice($firstInvoice, \StripeWPFS\Stripe\Charge::STATUS_SUCCEEDED === ($latestCharge->status ?? null));
+                $this->db->insertSubscriber($formModel, $transactionData, $latestCharge ?? LatestCharge::expandedOf($stripePaymentIntent), $firstInvoiceCounts);
                 $this->updateSubscriptionToRunning($stripePaymentIntent, $transactionData, $latestCharge);
             });
         } else {
-            $this->db->insertSubscriber($formModel, $transactionData);
+            $this->db->insertSubscriber($formModel, $transactionData, null, $firstInvoiceCounts);
             $this->updateSubscriptionToRunning(null, $transactionData);
         }
+        InvoiceEventProcessor::scheduleEndIfSavedAtLimit($this->stripe, $stripeCustomer->id, $stripeSubscription, $formModel->getCancellationCount(), $firstInvoiceCounts, $this->logger);
 
         $this->processStripeEvents($stripeSubscription);
 

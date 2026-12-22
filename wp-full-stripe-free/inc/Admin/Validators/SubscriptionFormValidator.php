@@ -45,6 +45,17 @@ abstract class SubscriptionFormValidator extends FormValidator {
 
             $bindingResult->addFieldError( $fieldName, $fieldId, $error );
         }
+
+        $this->validateFixedPrices(
+            $bindingResult,
+            SubscriptionFormViewConstants::FIELD_FORM_RECURRING_PRODUCTS_ERROR,
+            array_map(
+                static function ( \stdClass $plan ): array {
+                    return [ 'name' => $plan->name, 'price' => $plan->price ];
+                },
+                $formModel->getRecurringProducts()
+            )
+        );
     }
 
     /**

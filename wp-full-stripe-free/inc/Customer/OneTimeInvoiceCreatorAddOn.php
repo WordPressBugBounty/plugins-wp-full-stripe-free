@@ -85,10 +85,7 @@ trait OneTimeInvoiceCreatorAddOn {
 	 * @throws \Exception
 	 */
 	protected function createPaidInvoiceForPaymentIntent( $ctx, $options, $paymentIntentId ) {
-		$options->idempotencyKey = empty( $paymentIntentId ) ? null : 'wpfs-invoice-' . $paymentIntentId;
-		$stripeInvoice = $this->stripe->createInvoiceForOneTimePayment( $ctx, $options );
-
-		return $this->stripe->payInvoiceOutOfBand( $stripeInvoice->id, empty( $paymentIntentId ) ? null : 'wpfs-invoice-pay-' . $paymentIntentId );
+		return ( new PaymentIntentInvoice( $this->stripe, $this->logger ) )->createPaid( $ctx, $options, $paymentIntentId );
 	}
 
 	/**

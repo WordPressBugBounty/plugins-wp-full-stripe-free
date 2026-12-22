@@ -129,6 +129,29 @@ abstract class CheckoutChargeHandler
     }
 
     /**
+     * Whether completing the session may change its customer: make the card its default and write the payer's name and
+     * addresses. Not for a customer the session named when it was created, unless server code chose it: a session
+     * created before #835 may name a customer its visitor typed in the URL. A customer Checkout created for the session
+     * is newer than the session: created in a later second, as the payer completes Stripe's page after it opens.
+     *
+     * @param \StripeWPFS\Stripe\Checkout\Session $checkoutSession
+     * @param \StripeWPFS\Stripe\Customer|null $stripeCustomer
+     */
+    protected function mayUpdateCustomerOfSession($checkoutSession, $stripeCustomer): bool
+    {
+        if (!empty($checkoutSession->metadata->{Stripe::METADATA_KEY_CUSTOMER_FROM_SERVER})) {
+            return true;
+        }
+        $sessionCustomer = $checkoutSession->customer ?? null;
+        $sessionCustomerId = is_object($sessionCustomer) ? $sessionCustomer->id : $sessionCustomer;
+        if (empty($sessionCustomerId) || $sessionCustomerId !== ($stripeCustomer->id ?? null)) {
+            return true;
+        }
+
+        return !isset($stripeCustomer->created, $checkoutSession->created) || $stripeCustomer->created > $checkoutSession->created;
+    }
+
+    /**
      * @param \StripeWPFS\Stripe\Customer $stripeCustomer
      * @param \StripeWPFS\Stripe\PaymentMethod|null $paymentMethod None for a trial or a payment that costs nothing.
      * @param \StripeWPFS\Stripe\Checkout\Session $checkoutSession

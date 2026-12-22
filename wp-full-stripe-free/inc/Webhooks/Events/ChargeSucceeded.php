@@ -2,6 +2,7 @@
 
 namespace ThemeIsle\WPFullPay\Webhooks\Events;
 
+use ThemeIsle\WPFullPay\Customer\PaymentIntentInvoice;
 use ThemeIsle\WPFullPay\Database;
 use ThemeIsle\WPFullPay\Forms\Models\FormModel;
 use ThemeIsle\WPFullPay\Main;
@@ -30,7 +31,29 @@ class ChargeSucceeded extends EventProcessor
 			// The report too: the donation's fallback above wrote it from the event's charge.
 			$this->updatePaymentAndReportFromStripe($charge, $context);
 
+			if ( ! empty( $charge->payment_intent ) && $this->isDonationPayment( $charge->payment_intent ) ) {
+				$this->invoiceDonationChargedAfterItsRequest( $charge->payment_intent, $context );
+			}
 		}
+	}
+
+	/**
+	 * Gives a one-time donation its paid invoice once its bank debit settled, when its charge request found the debit
+	 * still processing (#840). A failure is logged, as the request logs one.
+	 *
+	 * @param string $paymentIntentId
+	 * @param LiveModeAwareEventProcessorContext $context
+	 *
+	 * @throws \Exception When the PaymentIntent cannot be read, or another delivery holds the payment for too long, so
+	 *         that Stripe sends the event again.
+	 */
+	private function invoiceDonationChargedAfterItsRequest( string $paymentIntentId, LiveModeAwareEventProcessorContext $context ): void {
+		$this->whileHoldingPayment(
+			$paymentIntentId,
+			function () use ( $paymentIntentId, $context ) {
+				( new PaymentIntentInvoice( $context->getStripe(), $this->logger ) )->invoiceDonationChargedAfterItsRequest( $paymentIntentId );
+			}
+		);
 	}
 
 	/**
@@ -97,13 +120,15 @@ class ChargeSucceeded extends EventProcessor
 			return;
 		}
 
+		$insertResult = false;
 		try {
 			$customer_id = $charge->customer ?? $eventCharge->customer ?? null;
 			if ( ! $customer_id ) {
 				$customer_id = isset( $metadata->customer_id ) ? $metadata->customer_id : null;
 			}
-			$billing_address = explode( '|', $metadata->billing_address ?? '' );
-			$shipping_address = explode( '|', $metadata->shipping_address ?? '' );
+			$escapedAddressKeys = explode( ',', (string) ( $metadata->{FormModel::METADATA_KEY_ADDRESS_ESCAPED} ?? '' ) );
+			$billing_address = Utils::splitMetadataList( (string) ( $metadata->billing_address ?? '' ), in_array( 'billing_address', $escapedAddressKeys, true ) );
+			$shipping_address = Utils::splitMetadataList( (string) ( $metadata->shipping_address ?? '' ), in_array( 'shipping_address', $escapedAddressKeys, true ) );
 			$description = isset( $paymentIntent->description ) ? $paymentIntent->description : '';
 			$description = Utils::truncateString( $description, 255 );
 
@@ -156,6 +181,8 @@ class ChargeSucceeded extends EventProcessor
 				'phoneNumber' => ! empty( $metadata->cardholder_phone ) ? $metadata->cardholder_phone : null,
 				'afterChargeActionFired' => 0,
 			];
+			// A donation saved before the forms limited these values, or whose address a `|` split before it was escaped.
+			$data = Database::fitCustomerTextColumns( $data );
 
 			global $wpdb;
 			$insertResult = $wpdb->insert(
@@ -195,11 +222,15 @@ class ChargeSucceeded extends EventProcessor
 				if ( ! empty( $charge->amount_refunded ) ) {
 					$this->db->updateReportRefund( $eventCharge->payment_intent, (int) $charge->amount_refunded, $this->db->getPaymentStatus( $charge ) );
 				}
-			} else {
-				$this->logger->error( __FUNCTION__, 'Failed to insert donation via webhook fallback for PaymentIntent: ' . $eventCharge->payment_intent );
 			}
 		} catch ( \Exception $ex ) {
 			$this->logger->error( __FUNCTION__, 'Error in webhook fallback donation insert', $ex );
+		}
+
+		// So that Stripe sends the event again, instead of processEvent() taking the charge for a payment's: the
+		// PaymentIntent describes a donation (#845). A report that failed after the insert is only logged above.
+		if ( ! $insertResult ) {
+			throw new \Exception( 'Failed to insert donation via webhook fallback for PaymentIntent: ' . $eventCharge->payment_intent );
 		}
 	}
 }

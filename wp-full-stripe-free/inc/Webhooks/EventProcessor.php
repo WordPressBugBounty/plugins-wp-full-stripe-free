@@ -13,6 +13,7 @@ use ThemeIsle\WPFullPay\Payments\LatestCharge;
 use ThemeIsle\WPFullPay\Main;
 use ThemeIsle\WPFullPay\Pricing\Pricing;
 use ThemeIsle\WPFullPay\Pricing\RecoveryFee;
+use ThemeIsle\WPFullPay\StripeId;
 use ThemeIsle\WPFullPay\TransactionData\SubscriptionTransactionData;
 use ThemeIsle\WPFullPay\Utils;
 
@@ -49,12 +50,26 @@ abstract class EventProcessor
 		$this->mailer = $mailer;
 	}
 
+	/**
+	 * Processes the event Stripe has under the posted id. The posted body only names the event: it is processed only
+	 * when Stripe has it as this processor's type and in the context's mode.
+	 *
+	 * @param object{type: mixed, id?: mixed} $eventObject The webhook request's body.
+	 * @param LiveModeAwareEventProcessorContext $context
+	 */
 	public final function process($eventObject, LiveModeAwareEventProcessorContext $context)
 	{
 		if ($this->getType() === $eventObject->type) {
+			$eventId = $eventObject->id ?? null;
+			if (!StripeId::matches($eventId, 'evt')) {
+				$this->logger->error(__FUNCTION__, 'Ignoring a webhook whose id is not a Stripe event id.');
+
+				return;
+			}
+
 			$event = null;
 			try {
-				$event = $context->getStripe()->retrieveEvent($eventObject->id);
+				$event = $context->getStripe()->retrieveEvent($eventId);
 			} catch (\Exception $ex) {
 				// We want to make sure that the event exists
 				$this->logger->error(__FUNCTION__, 'Cannot retrieve event', $ex);
@@ -68,6 +83,21 @@ abstract class EventProcessor
 
 			if (!is_null($event)) {
 				$event = \StripeWPFS\Stripe\Event::constructFrom(json_decode(json_encode($event), true));
+				// Stripe sends the event it has, so only an edited request names another type or mode. Answered as
+				// delivered, so it isn't sent again.
+				if ($this->getType() !== $event->type || $context->isLiveMode() !== (true === $event->livemode)) {
+					$this->logger->error(
+						__FUNCTION__,
+						sprintf(
+							'Ignoring webhook %1$s: Stripe has it as a %2$s event in %3$s mode, the request names another type or mode.',
+							$event->id,
+							$event->type,
+							true === $event->livemode ? 'live' : 'test'
+						)
+					);
+
+					return;
+				}
 				$this->processEvent($event, $context);
 			}
 		}
@@ -191,7 +221,8 @@ abstract class EventProcessor
 	 * @param LiveModeAwareEventProcessorContext $context
 	 * @param object|array<string,mixed>|null $subscriptionMetadata Metadata of the ended subscription, when the event carries it.
 	 * @param object|null $stripeSubscription The ended subscription with its items, which tell its recovery fee apart.
-	 * @return array{form: object, transactionData: SubscriptionTransactionData}|null Null when the form sends none.
+	 * @return array{form: object, transactionData: SubscriptionTransactionData}|null Null when the form sends none, or
+	 *                                                                                   the plan has no fixed amount.
 	 *
 	 * @throws \Exception
 	 */
@@ -202,9 +233,14 @@ abstract class EventProcessor
 			return null;
 		}
 
+		$transactionData = $this->createSubscriptionDataBySubscriber($form, $wpfsSubscriber, $context, $subscriptionMetadata, $stripeSubscription);
+		if (is_null($transactionData)) {
+			return null;
+		}
+
 		return [
 			'form' => $form,
-			'transactionData' => $this->createSubscriptionDataBySubscriber($form, $wpfsSubscriber, $context, $subscriptionMetadata, $stripeSubscription),
+			'transactionData' => $transactionData,
 		];
 	}
 
@@ -389,7 +425,7 @@ abstract class EventProcessor
 	 * @param object|array<string,mixed>|null $subscriptionMetadata
 	 * @param object|null $stripeSubscription The ended subscription with its items.
 	 *
-	 * @return SubscriptionTransactionData
+	 * @return SubscriptionTransactionData|null Null when the plan has no fixed amount to report.
 	 *
 	 * @throws \Exception When Stripe can't return the price or the invoices.
 	 */
@@ -440,6 +476,12 @@ abstract class EventProcessor
 		if (is_null($stripePlan)) {
 			// Stripe keeps every price, so it failed to answer.
 			throw new \Exception("Cannot retrieve price '{$wpfsSubscriber->planID}' of subscription '{$wpfsSubscriber->stripeSubscriptionID}'.");
+		}
+		// A plan without a fixed amount (#848), such as one set in the Stripe Dashboard, has no price to report.
+		if (!is_int($stripePlan->unit_amount)) {
+			$this->logger->error(__FUNCTION__, "Price '{$wpfsSubscriber->planID}' of subscription '{$wpfsSubscriber->stripeSubscriptionID}' has no fixed amount, so no receipt is sent for its end.");
+
+			return null;
 		}
 		$transactionData->setPlanName($stripePlan->product->name);
 		$transactionData->setPlanCurrency($stripePlan->currency);

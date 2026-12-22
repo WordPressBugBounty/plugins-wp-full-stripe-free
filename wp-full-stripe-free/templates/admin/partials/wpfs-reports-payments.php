@@ -10,7 +10,7 @@ use ThemeIsle\WPFullPay\Locale\Currencies;
 /** @var $currencies */
 ?>
 <script type="text/javascript">
-    window.wpfsCurrency = '<?php echo Currencies::getCurrencySymbolFor( $currencyFilter ); ?>';
+    window.wpfsCurrency = <?php echo wp_json_encode( (string) Currencies::getCurrencySymbolFor( $currencyFilter ) ); ?>;
     window.wpfsCurrencyDivisor = <?php echo empty( Currencies::getCurrencyFor( $currencyFilter )['zeroDecimalSupport'] ) ? 100 : 1; ?>;
     window.wpfsRevenueData = <?php echo json_encode( $data->revenue_data ); ?>;
     window.wpfsRefundsData = <?php echo json_encode( $data->refunds_data ); ?>;
@@ -20,21 +20,21 @@ use ThemeIsle\WPFullPay\Locale\Currencies;
 
 <div class="wpfs-report-card">
     <h3 class="wpfs-report-card-title"><?php esc_html_e( 'Total Revenue for Period', 'wp-full-stripe-free' ); ?></h3>
-    <p class="wpfs-report-card-value"><?php echo $data->total_revenue; ?></p>
+    <p class="wpfs-report-card-value"><?php echo esc_html( $data->total_revenue ); ?></p>
 </div>
 
 <div class="wpfs-report-cards wpfs-report-cards-third">
     <div class="wpfs-report-card">
         <h3 class="wpfs-report-card-title"><?php esc_html_e( 'Average Transaction', 'wp-full-stripe-free' ); ?></h3>
-        <p class="wpfs-report-card-value"><?php echo $data->average_transaction; ?></p>
+        <p class="wpfs-report-card-value"><?php echo esc_html( $data->average_transaction ); ?></p>
     </div>
     <div class="wpfs-report-card">
         <h3 class="wpfs-report-card-title"><?php esc_html_e( 'Total Payments', 'wp-full-stripe-free' ); ?></h3>
-        <p class="wpfs-report-card-value"><?php echo $data->total_transactions; ?></p>
+        <p class="wpfs-report-card-value"><?php echo esc_html( $data->total_transactions ); ?></p>
     </div>
     <div class="wpfs-report-card">
         <h3 class="wpfs-report-card-title"><?php esc_html_e( 'Active Subscriptions', 'wp-full-stripe-free' ); ?></h3>
-        <p class="wpfs-report-card-value"><?php echo $data->active_subscriptions; ?></p>
+        <p class="wpfs-report-card-value"><?php echo esc_html( $data->active_subscriptions ); ?></p>
     </div>
 </div>
 
@@ -78,9 +78,9 @@ use ThemeIsle\WPFullPay\Locale\Currencies;
             <?php foreach( $data->payments as $payment ) : ?>
                 <tr>
                     <td><?php echo esc_html( wp_date( 'M d, Y', strtotime( $payment->created_at . ' UTC' ), new DateTimeZone( 'UTC' ) ) ); ?></td>
-                    <td><?php echo $stripe->getCustomerName( $payment->stripeCustomerID ); ?></td>
-                    <td><?php echo $db->getFormNameByReport( $payment ); ?></td>
-                    <td><?php echo Currencies::format_amount_with_currency( $payment->currency, $payment->net_amount ); ?></td>
+                    <td><?php echo esc_html( $stripe->getCustomerName( $payment->stripeCustomerID ) ); ?></td>
+                    <td><?php echo esc_html( $db->getFormNameByReport( $payment ) ); ?></td>
+                    <td><?php echo esc_html( Currencies::format_amount_with_currency( $payment->currency, $payment->net_amount ) ); ?></td>
                 </tr>
             <?php endforeach; ?>
 
@@ -106,9 +106,9 @@ use ThemeIsle\WPFullPay\Locale\Currencies;
         <tbody>
             <?php foreach( $data->top_customers as $customer ) : ?>
                 <tr>
-                    <td><?php echo $stripe->getCustomerName( $customer->stripeCustomerID ); ?></td>
-                    <td><?php echo Currencies::format_amount_with_currency( $customer->currency, $customer->total ); ?></td>
-                    <td><?php echo Currencies::format_amount_with_currency( $customer->currency, $customer->average ); ?></td>
+                    <td><?php echo esc_html( $stripe->getCustomerName( $customer->stripeCustomerID ) ); ?></td>
+                    <td><?php echo esc_html( Currencies::format_amount_with_currency( $customer->currency, $customer->total ) ); ?></td>
+                    <td><?php echo esc_html( Currencies::format_amount_with_currency( $customer->currency, $customer->average ) ); ?></td>
                 </tr>
             <?php endforeach; ?>
 

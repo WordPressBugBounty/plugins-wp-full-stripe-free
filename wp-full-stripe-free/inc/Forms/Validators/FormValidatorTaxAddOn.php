@@ -11,6 +11,8 @@ use ThemeIsle\WPFullPay\Utils;
 
 trait FormValidatorTaxAddOn {
 	protected function validateInlineTaxFields( $bindingResult, $formModelObject ) {
+		// Fields the form doesn't show are neither taken nor checked.
+		$formModelObject->dropUncollectedTaxId();
 		if ( $formModelObject->getForm()->vatRateType !== Main::FIELD_VALUE_TAX_RATE_NO_TAX ) {
 			if ( $formModelObject->getBuyingAsBusiness() == 1 ) {
 				if ( empty( $formModelObject->getTaxId() ) ) {

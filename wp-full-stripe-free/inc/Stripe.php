@@ -10,6 +10,7 @@ use ThemeIsle\WPFullPay\Customer\CreateOneTimeInvoiceOptions;
 use ThemeIsle\WPFullPay\Customer\CreateSubscriptionContext;
 use ThemeIsle\WPFullPay\Customer\CreateSubscriptionOptions;
 use ThemeIsle\WPFullPay\Customer\SubscriptionContextCreator;
+use ThemeIsle\WPFullPay\Exceptions\InvalidStripeIdException;
 use ThemeIsle\WPFullPay\Exceptions\PlatformRequestException;
 use ThemeIsle\WPFullPay\Exceptions\StripeTaxBehaviorException;
 use ThemeIsle\WPFullPay\Exceptions\UserFriendlyException;
@@ -32,11 +33,33 @@ class Stripe {
 	const DESIRED_STRIPE_API_VERSION = '2025-06-30.basil';
 	/** Metadata marking a fee recovery line: on the product of a Checkout fee, and on a fee item a plan change repriced. */
 	const METADATA_KEY_RECOVERY_FEE_ITEM = 'wpfs_recovery_fee';
+	/** Metadata of a Checkout session whose customer server code chose, never the page's visitor (#835). */
+	const METADATA_KEY_CUSTOMER_FROM_SERVER = 'wpfs_customer_from_server';
 	/** Stripe Tax's code for a product that is never taxed. */
 	const TAX_CODE_NONTAXABLE = 'txcd_00000000';
 
 	/** Seconds to wait for a fee sync page, which can update 20 subscriptions on Stripe. */
 	const FEE_SYNC_TIMEOUT = 20;
+
+	/**
+	 * The characters RFC 3986 allows in a path segment that rawurlencode() escapes. They are sent as they are, as
+	 * before, so a custom id with them is looked up as it was. '+' stays escaped: the platform's URL decodes a plain
+	 * '+' as a space, so an id with one was never found.
+	 */
+	const PATH_SEGMENT_CHARACTERS = [
+		'%21' => '!',
+		'%24' => '$',
+		'%26' => '&',
+		'%27' => "'",
+		'%28' => '(',
+		'%29' => ')',
+		'%2A' => '*',
+		'%2C' => ',',
+		'%3A' => ':',
+		'%3B' => ';',
+		'%3D' => '=',
+		'%40' => '@',
+	];
 
 	/**
 	 * @var string
@@ -246,12 +269,17 @@ class Stripe {
 	 * @param int                  $timeout    Seconds to wait for the answer.
 	 * @return mixed The platform's `data`.
 	 * @throws PlatformRequestException
+	 * @throws UserFriendlyException When the URL isn't one request for this site's own account; nothing is sent.
 	 */
 	function remoteRequest( $method, $url, $body = null, $headers = [], ?string $credential = null, int $timeout = 10 ) {
 		$mode = self::getRequestMode( $url );
 		$requestHeaders = $headers;
 		$headers[ SiteCredential::VERSION_HEADER ] = Main::VERSION;
 		$usesStoredCredential = null === $credential;
+		if ( ! self::isSingleRequestUrl( $url ) || ( $usesStoredCredential && ! $this->isOwnAccountUrl( $url, $mode ) ) ) {
+			$this->logger->error( __FUNCTION__, 'Refused a platform request that is not one for this site\'s own account.' );
+			throw new UserFriendlyException( __( 'The request to the WP Full Pay platform was refused before it was sent.', 'wp-full-stripe-free' ) );
+		}
 		$originalBody = $body;
 		$credential = $credential ?? ( null !== $mode ? SiteCredential::get( $mode ) : null );
 		if ( null !== $credential && '' !== $credential ) {
@@ -420,11 +448,12 @@ class Stripe {
 	 * @param array<string, string> $metadata
 	 * @param array<int, array<string, mixed>> $additionalItems Subscription items billed after the plan, such as a recovery fee.
 	 * @param string|null $idempotencyKey Makes Stripe answer a request sent again with the subscription it created.
+	 * @param string|null $paymentMethodId The card the subscription bills, instead of the customer's default card (#861).
 	 *
 	 * @return \StripeWPFS\Stripe\Subscription
 	 * @throws \Exception
 	 */
-	public function subscribeCustomerToPlan( $stripeCustomerId, $stripePlanId, $amount, $metadata = [], $additionalItems = [], $idempotencyKey = null ) {
+	public function subscribeCustomerToPlan( $stripeCustomerId, $stripePlanId, $amount, $metadata = [], $additionalItems = [], $idempotencyKey = null, $paymentMethodId = null ) {
 		$subscriptionData = [
 			'customer' => $stripeCustomerId,
 			'items' => array_merge(
@@ -446,6 +475,9 @@ class Stripe {
 
 		if ( ! empty( $metadata ) ) {
 			$subscriptionData['metadata'] = $metadata;
+		}
+		if ( ! empty( $paymentMethodId ) ) {
+			$subscriptionData['default_payment_method'] = $paymentMethodId;
 		}
 
 		$headers = empty( $idempotencyKey ) ? [] : [ 'Idempotency-Key' => $idempotencyKey ];
@@ -487,12 +519,12 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$paymentMethod = $this->remoteRequest(
 				'get',
-				'/payment_methods/' . $stripePaymentMethodId . '?mode=test&accountId=' . $this->testStripeAcountId
+				'/payment_methods/' . self::platformId( $stripePaymentMethodId, 'pm', 'card', 'src' ) . '?mode=test&accountId=' . $this->testStripeAcountId
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$paymentMethod = $this->remoteRequest(
 				'get',
-				'/payment_methods/' . $stripePaymentMethodId . '?mode=live&accountId=' . $this->liveStripeAcountId
+				'/payment_methods/' . self::platformId( $stripePaymentMethodId, 'pm', 'card', 'src' ) . '?mode=live&accountId=' . $this->liveStripeAcountId
 			);
 		} else {
 			$paymentMethod = json_decode( $this->stripe->paymentMethods->retrieve( $stripePaymentMethodId )->toJSON() );
@@ -541,12 +573,12 @@ class Stripe {
 		if ( $useTestFunctions ) {
 			$recurringPrice = $this->remoteRequest(
 				'get',
-				'/prices/' . $ctx->stripePriceId . '?mode=test&accountId=' . $this->testStripeAcountId
+				'/prices/' . self::platformId( $ctx->stripePriceId ) . '?mode=test&accountId=' . $this->testStripeAcountId
 			);
 		} elseif ( $useLiveFunctions ) {
 			$recurringPrice = $this->remoteRequest(
 				'get',
-				'/prices/' . $ctx->stripePriceId . '?mode=live&accountId=' . $this->liveStripeAcountId
+				'/prices/' . self::platformId( $ctx->stripePriceId ) . '?mode=live&accountId=' . $this->liveStripeAcountId
 			);
 		} else {
 			$recurringPrice = json_decode( $this->stripe->prices->retrieve( $ctx->stripePriceId )->toJSON() );
@@ -574,15 +606,10 @@ class Stripe {
 			hash( 'sha256', (string) wp_json_encode( [ $hashedCtx, $options->taxRateIds ] ) );
 
 		if ( ! is_null( $ctx->stripePaymentMethodId ) ) {
+			// The subscription bills the card below. Only a payer who proved they own the customer's email makes it
+			// the customer's default card too, when the customer is retrieved (#835).
 			$paymentMethod = $this->retrievePaymentMethod( $ctx->stripePaymentMethodId );
 			$this->attachPaymentMethodToCustomer( $paymentMethod, $stripeCustomer->id );
-
-			$params = [
-				'invoice_settings' => [
-					'default_payment_method' => $ctx->stripePaymentMethodId
-				]
-			];
-			$this->updateCustomerDetails( $stripeCustomer, $params );
 		}
 
 		$hasBillingCycleAnchor = $ctx->billingCycleAnchorDay > 0;
@@ -636,6 +663,10 @@ class Stripe {
 			],
 
 		];
+		if ( ! is_null( $ctx->stripePaymentMethodId ) ) {
+			// The subscription bills the card submitted for it, not whichever card the customer has as its default (#861).
+			$subscriptionData['default_payment_method'] = $ctx->stripePaymentMethodId;
+		}
 		if ( ! empty( $addInvoiceItems ) ) {
 			$subscriptionData['add_invoice_items'] = $addInvoiceItems;
 		}
@@ -711,13 +742,13 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$paymentMethod = $this->remoteRequest(
 				'post',
-				'/payment_methods/' . $paymentMethod->id . '/attach?mode=test&accountId=' . $this->testStripeAcountId,
+				'/payment_methods/' . self::platformId( $paymentMethod->id ) . '/attach?mode=test&accountId=' . $this->testStripeAcountId,
 				$params
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$paymentMethod = $this->remoteRequest(
 				'post',
-				'/payment_methods/' . $paymentMethod->id . '/attach?mode=live&accountId=' . $this->liveStripeAcountId,
+				'/payment_methods/' . self::platformId( $paymentMethod->id ) . '/attach?mode=live&accountId=' . $this->liveStripeAcountId,
 				$params
 			);
 		} else {
@@ -739,12 +770,12 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$customer = $this->remoteRequest(
 				'get',
-				'/customers/' . $customerId . '?mode=test&accountId=' . $this->testStripeAcountId
+				'/customers/' . self::platformId( $customerId ) . '?mode=test&accountId=' . $this->testStripeAcountId
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$customer = $this->remoteRequest(
 				'get',
-				'/customers/' . $customerId . '?mode=live&accountId=' . $this->liveStripeAcountId
+				'/customers/' . self::platformId( $customerId ) . '?mode=live&accountId=' . $this->liveStripeAcountId
 			);
 		} else {
 			if ( is_null( $this->stripe ) ) {
@@ -770,12 +801,12 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$customer = $this->remoteRequest(
 				'get',
-				'/customers/' .$customerId . '?mode=test&accountId=' . $this->testStripeAcountId . '&' . $query_string
+				'/customers/' . self::platformId( $customerId ) . '?mode=test&accountId=' . $this->testStripeAcountId . '&' . $query_string
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$customer = $this->remoteRequest(
 				'get',
-				'/customers/' .$customerId . '?mode=live&accountId=' . $this->liveStripeAcountId . '&' . $query_string
+				'/customers/' . self::platformId( $customerId ) . '?mode=live&accountId=' . $this->liveStripeAcountId . '&' . $query_string
 			);
 		} else {
 			$this->assertStripeClient();
@@ -797,12 +828,12 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$product = $this->remoteRequest(
 				'get',
-				'/products/' . $productId . '?mode=test&accountId=' . $this->testStripeAcountId
+				'/products/' . self::platformId( $productId ) . '?mode=test&accountId=' . $this->testStripeAcountId
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$product = $this->remoteRequest(
 				'get',
-				'/products/' . $productId . '?mode=live&accountId=' . $this->liveStripeAcountId
+				'/products/' . self::platformId( $productId ) . '?mode=live&accountId=' . $this->liveStripeAcountId
 			);
 		} else {
 			$product = json_decode( $this->stripe->products->retrieve( $productId )->toJSON() );
@@ -1015,12 +1046,12 @@ class Stripe {
 			if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 				$plan = $this->remoteRequest(
 					'get',
-					'/prices/' . $planId . '?mode=test&accountId=' . $this->testStripeAcountId . '&' . $query_string
+					'/prices/' . self::platformId( $planId ) . '?mode=test&accountId=' . $this->testStripeAcountId . '&' . $query_string
 				);
 			} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 				$plan = $this->remoteRequest(
 					'get',
-					'/prices/' . $planId . '?mode=live&accountId=' . $this->liveStripeAcountId . '&' . $query_string
+					'/prices/' . self::platformId( $planId ) . '?mode=live&accountId=' . $this->liveStripeAcountId . '&' . $query_string
 				);
 			} else if ( isset( $this->stripe ) && null !== $this->stripe ) {
 				$plan = json_decode( $this->stripe->prices->retrieve(
@@ -1082,13 +1113,13 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			return $this->remoteRequest(
 				'post',
-				'/prices/' . $priceId . '?mode=test&accountId=' . $this->testStripeAcountId,
+				'/prices/' . self::platformId( $priceId ) . '?mode=test&accountId=' . $this->testStripeAcountId,
 				$params
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			return $this->remoteRequest(
 				'post',
-				'/prices/' . $priceId . '?mode=live&accountId=' . $this->liveStripeAcountId,
+				'/prices/' . self::platformId( $priceId ) . '?mode=live&accountId=' . $this->liveStripeAcountId,
 				$params
 			);
 		}
@@ -1108,13 +1139,13 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			return $this->remoteRequest(
 				'post',
-				'/products/' . $productId . '?mode=test&accountId=' . $this->testStripeAcountId,
+				'/products/' . self::platformId( $productId ) . '?mode=test&accountId=' . $this->testStripeAcountId,
 				$params
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			return $this->remoteRequest(
 				'post',
-				'/products/' . $productId . '?mode=live&accountId=' . $this->liveStripeAcountId,
+				'/products/' . self::platformId( $productId ) . '?mode=live&accountId=' . $this->liveStripeAcountId,
 				$params
 			);
 		}
@@ -1359,6 +1390,85 @@ class Stripe {
 	}
 
 	/**
+	 * An id as one segment of a platform path, so that it can't change the path, the mode or the account of the
+	 * request it is in.
+	 *
+	 * @param mixed  $id          The id, which may come from the request.
+	 * @param string ...$prefixes The prefixes Stripe gives the object's ids, when only Stripe makes them; any other
+	 *                            value is then refused. Without them, the id may be one the merchant chose.
+	 * @return non-empty-string
+	 * @throws InvalidStripeIdException
+	 */
+	private static function platformId( $id, string ...$prefixes ): string {
+		if ( ! empty( $prefixes ) ) {
+			if ( ! StripeId::matches( $id, ...$prefixes ) ) {
+				throw new InvalidStripeIdException( 'Not a Stripe id of the expected object.' );
+			}
+
+			return $id;
+		}
+
+		if (
+			! is_string( $id ) || '' === $id || '.' === $id || '..' === $id ||
+			strlen( $id ) > StripeId::MAX_LENGTH || 1 === preg_match( '/[\x00-\x1F\x7F]/', $id )
+		) {
+			throw new InvalidStripeIdException( 'Not an id a Stripe object can have.' );
+		}
+
+		return strtr( rawurlencode( $id ), self::PATH_SEGMENT_CHARACTERS );
+	}
+
+	/**
+	 * Whether a platform path and query make one request: no fragment, no `.` or `..` segment, and no second query
+	 * or repeated mode or account in the query. The methods build them so; an id that still changed one fails.
+	 *
+	 * @param string $url A platform path with its query.
+	 * @return bool
+	 */
+	private static function isSingleRequestUrl( string $url ): bool {
+		$parts = explode( '?', $url, 2 );
+		$query = $parts[1] ?? '';
+		if ( false !== strpos( $url, '#' ) || false !== strpos( $query, '?' ) || array_intersect( explode( '/', $parts[0] ), [ '.', '..' ] ) ) {
+			return false;
+		}
+
+		$names = array_count_values(
+			array_map(
+				static function ( string $pair ): string {
+					return urldecode( explode( '=', $pair, 2 )[0] );
+				},
+				explode( '&', $query )
+			)
+		);
+
+		return ( $names['mode'] ?? 0 ) <= 1 && ( $names['accountId'] ?? 0 ) <= 1;
+	}
+
+	/**
+	 * Whether a request sent with this site's credential is for this site's account in its mode. The account is the
+	 * one this instance read when it was built, or the one saved since, as connecting saves it while the request runs.
+	 *
+	 * @param string      $url  A platform path with its query.
+	 * @param string|null $mode The request's mode.
+	 * @return bool
+	 */
+	private function isOwnAccountUrl( string $url, ?string $mode ): bool {
+		parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
+		if ( null === $mode || ! isset( $query['accountId'] ) ) {
+			return true;
+		}
+
+		$isLive = 'live' === $mode;
+		$accounts = array_filter( [
+			$isLive ? $this->liveStripeAcountId : $this->testStripeAcountId,
+			$this->options->get( $isLive ? Options::OPTION_LIVE_ACCOUNT_ID : Options::OPTION_TEST_ACCOUNT_ID ),
+		] );
+
+		// A site connected in no account yet has none to compare with.
+		return empty( $accounts ) || in_array( $query['accountId'], $accounts, true );
+	}
+
+	/**
 	 * @param string $url A platform path with its query.
 	 * @return string|null The request's mode, when it is test or live.
 	 */
@@ -1420,7 +1530,7 @@ class Stripe {
 	 */
 	public function getTestAccount( $accountId ) {
 		try {
-			return $this->remoteRequest( 'get', '/account?mode=test&accountId=' . $accountId );
+			return $this->remoteRequest( 'get', '/account?mode=test&accountId=' . rawurlencode( (string) $accountId ) );
 		} catch ( \Exception $ex ) {
 			$this->logger->error( __FUNCTION__, 'Error while getting test account', $ex );
 			throw new UserFriendlyException( 'Error while getting test account: ' . $ex->getMessage(), 0, $ex );
@@ -1433,7 +1543,7 @@ class Stripe {
 	 */
 	public function getLiveAccount( $accountId ) {
 		try {
-			return $this->remoteRequest( 'get', '/account?mode=live&accountId=' . $accountId );
+			return $this->remoteRequest( 'get', '/account?mode=live&accountId=' . rawurlencode( (string) $accountId ) );
 		} catch ( \Exception $ex ) {
 			$this->logger->error( __FUNCTION__, 'Error while getting live account', $ex );
 			throw new UserFriendlyException( 'Error while getting live account: ' . $ex->getMessage(), 0, $ex );
@@ -1592,12 +1702,12 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$coupons = $this->remoteRequest(
 				'get',
-				'/coupons/' . $code . '?mode=test&accountId=' . $this->testStripeAcountId . '&' . $query_string
+				'/coupons/' . self::platformId( $code ) . '?mode=test&accountId=' . $this->testStripeAcountId . '&' . $query_string
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$coupons = $this->remoteRequest(
 				'get',
-				'/coupons/' . $code . '?mode=live&accountId=' . $this->liveStripeAcountId . '&' . $query_string
+				'/coupons/' . self::platformId( $code ) . '?mode=live&accountId=' . $this->liveStripeAcountId . '&' . $query_string
 			);
 		} else {
 			$coupons = json_decode( $this->stripe->coupons->retrieve( $code, $params )->toJSON() );
@@ -1721,12 +1831,12 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$invoice = $this->remoteRequest(
 				'get',
-				'/invoices/' . $invoiceId . '?mode=test&accountId=' . $this->testStripeAcountId
+				'/invoices/' . self::platformId( $invoiceId ) . '?mode=test&accountId=' . $this->testStripeAcountId
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$invoice = $this->remoteRequest(
 				'get',
-				'/invoices/' . $invoiceId . '?mode=live&accountId=' . $this->liveStripeAcountId
+				'/invoices/' . self::platformId( $invoiceId ) . '?mode=live&accountId=' . $this->liveStripeAcountId
 			);
 		} else {
 			$invoice = json_decode( $this->stripe->invoices->retrieve( $invoiceId )->toJSON() );
@@ -1756,11 +1866,15 @@ class Stripe {
 		$billing_address = null,
 		$billing_name = null,
 		$shipping_address = null,
-		$shipping_name = null
+		$shipping_name = null,
+		?string $description = null
 	) {
 		$customer = [
 			'email' => $customerEmail,
 		];
+		if ( ! is_null( $description ) ) {
+			$customer['description'] = $description;
+		}
 		if ( ! is_null( $paymentMethodId ) ) {
 			$customer['payment_method'] = $paymentMethodId;
 			$customer['invoice_settings']['default_payment_method'] = $paymentMethodId;
@@ -1992,7 +2106,7 @@ class Stripe {
 
 		$data = $this->remoteRequest(
 			'post',
-			'/account/onboarding?mode=test&accountId=' . $accountId,
+			'/account/onboarding?mode=test&accountId=' . rawurlencode( (string) $accountId ),
 			$params
 		);
 
@@ -2010,7 +2124,7 @@ class Stripe {
 
 		$data = $this->remoteRequest(
 			'post',
-			'/account/onboarding?mode=live&accountId=' . $accountId,
+			'/account/onboarding?mode=live&accountId=' . rawurlencode( (string) $accountId ),
 			$params
 		);
 
@@ -2268,47 +2382,47 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$generatedPaymentIntent = $this->remoteRequest(
 				'get',
-				'/payment_intents/' . $stripePaymentIntent. '?mode=test&accountId=' . $this->testStripeAcountId
+				'/payment_intents/' . self::platformId( $stripePaymentIntent ) . '?mode=test&accountId=' . $this->testStripeAcountId
 			);
 
 			$updatedPaymentIntent = $this->remoteRequest(
 				'post',
-				'/payment_intents/' . $generatedPaymentIntent->id . '?mode=test&accountId=' . $this->testStripeAcountId . '&apiVersion=' . $this->userVersion,
+				'/payment_intents/' . self::platformId( $generatedPaymentIntent->id ) . '?mode=test&accountId=' . $this->testStripeAcountId . '&apiVersion=' . $this->userVersion,
 				apply_filters( 'fullstripe_payment_intent_parameters', $paymentIntentParameters )
 			);
 
 			$this->remoteRequest(
 				'post',
-				'/payment_intents/' . $updatedPaymentIntent->id . '/confirm?mode=test&accountId=' . $this->testStripeAcountId,
+				'/payment_intents/' . self::platformId( $updatedPaymentIntent->id ) . '/confirm?mode=test&accountId=' . $this->testStripeAcountId,
 				[ 'payment_method' => $stripePaymentMethodId ]
 			);
 
 			$updatedInvoice = $this->remoteRequest(
 				'post',
-				'/invoices/' . $finalizedInvoice->id . '?mode=test&accountId=' . $this->testStripeAcountId,
+				'/invoices/' . self::platformId( $finalizedInvoice->id ) . '?mode=test&accountId=' . $this->testStripeAcountId,
 				[]
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$generatedPaymentIntent = $this->remoteRequest(
 				'get',
-				'/payment_intents/' . $stripePaymentIntent. '?mode=live&accountId=' . $this->liveStripeAcountId
+				'/payment_intents/' . self::platformId( $stripePaymentIntent ) . '?mode=live&accountId=' . $this->liveStripeAcountId
 			);
 
 			$updatedPaymentIntent = $this->remoteRequest(
 				'post',
-				'/payment_intents/' . $generatedPaymentIntent->id . '?mode=live&accountId=' . $this->liveStripeAcountId . '&apiVersion=' . $this->userVersion,
+				'/payment_intents/' . self::platformId( $generatedPaymentIntent->id ) . '?mode=live&accountId=' . $this->liveStripeAcountId . '&apiVersion=' . $this->userVersion,
 				apply_filters( 'fullstripe_payment_intent_parameters', $paymentIntentParameters )
 			);
 
 			$this->remoteRequest(
 				'post',
-				'/payment_intents/' . $updatedPaymentIntent->id . '/confirm?mode=live&accountId=' . $this->liveStripeAcountId,
+				'/payment_intents/' . self::platformId( $updatedPaymentIntent->id ) . '/confirm?mode=live&accountId=' . $this->liveStripeAcountId,
 				[ 'payment_method' => $stripePaymentMethodId ]
 			);
 
 			$updatedInvoice = $this->remoteRequest(
 				'post',
-				'/invoices/' . $finalizedInvoice->id . '?mode=live&accountId=' . $this->liveStripeAcountId,
+				'/invoices/' . self::platformId( $finalizedInvoice->id ) . '?mode=live&accountId=' . $this->liveStripeAcountId,
 				[]
 			);
 		} else {
@@ -2339,12 +2453,12 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$intent = $this->remoteRequest(
 				'get',
-				'/payment_intents/' . $paymentIntentId . '?mode=test&accountId=' . $this->testStripeAcountId . '&expand[]=latest_charge'
+				'/payment_intents/' . self::platformId( $paymentIntentId, 'pi' ) . '?mode=test&accountId=' . $this->testStripeAcountId . '&expand[]=latest_charge'
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$intent = $this->remoteRequest(
 				'get',
-				'/payment_intents/' . $paymentIntentId . '?mode=live&accountId=' . $this->liveStripeAcountId . '&expand[]=latest_charge'
+				'/payment_intents/' . self::platformId( $paymentIntentId, 'pi' ) . '?mode=live&accountId=' . $this->liveStripeAcountId . '&expand[]=latest_charge'
 			);
 		} else {
 			$intent = json_decode( $this->stripe->paymentIntents->retrieve( $paymentIntentId, [ 'expand' => [ 'latest_charge' ] ] )->toJSON() );
@@ -2367,12 +2481,12 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$invoice = $this->remoteRequest(
 				'get',
-				'/invoices/' . $invoiceId . '?mode=test&accountId=' . $this->testStripeAcountId . '&' . $query_string
+				'/invoices/' . self::platformId( $invoiceId ) . '?mode=test&accountId=' . $this->testStripeAcountId . '&' . $query_string
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$invoice = $this->remoteRequest(
 				'get',
-				'/invoices/' . $invoiceId . '?mode=live&accountId=' . $this->liveStripeAcountId . '&' . $query_string
+				'/invoices/' . self::platformId( $invoiceId ) . '?mode=live&accountId=' . $this->liveStripeAcountId . '&' . $query_string
 			);
 		} else {
 			$invoice = json_decode( $this->stripe->invoices->retrieve( $invoiceId, $params )->toJSON() );
@@ -2422,12 +2536,12 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$checkoutSession = $this->remoteRequest(
 				'get',
-				'/checkout/' .$sessionId . '?mode=test&accountId=' . $this->testStripeAcountId . '&' . $query_string
+				'/checkout/' . self::platformId( $sessionId ) . '?mode=test&accountId=' . $this->testStripeAcountId . '&' . $query_string
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$checkoutSession = $this->remoteRequest(
 				'get',
-				'/checkout/' .$sessionId . '?mode=live&accountId=' . $this->liveStripeAcountId . '&' . $query_string
+				'/checkout/' . self::platformId( $sessionId ) . '?mode=live&accountId=' . $this->liveStripeAcountId . '&' . $query_string
 			);
 		} else {
 			$this->assertStripeClient();
@@ -2449,12 +2563,12 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$paymentMethod = $this->remoteRequest(
 				'get',
-				'/payment_methods/' . $paymentMethodId . '?mode=test&accountId=' . $this->testStripeAcountId
+				'/payment_methods/' . self::platformId( $paymentMethodId, 'pm', 'card', 'src' ) . '?mode=test&accountId=' . $this->testStripeAcountId
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$paymentMethod = $this->remoteRequest(
 				'get',
-				'/payment_methods/' . $paymentMethodId . '?mode=live&accountId=' . $this->liveStripeAcountId
+				'/payment_methods/' . self::platformId( $paymentMethodId, 'pm', 'card', 'src' ) . '?mode=live&accountId=' . $this->liveStripeAcountId
 			);
 		} else {
 			$paymentMethod = json_decode( $this->stripe->paymentMethods->retrieve( $paymentMethodId )->toJSON() );
@@ -2475,12 +2589,12 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$event = $this->remoteRequest(
 				'get',
-				'/events/' . $eventID . '?mode=test&accountId=' . $this->testStripeAcountId
+				'/events/' . self::platformId( $eventID, 'evt' ) . '?mode=test&accountId=' . $this->testStripeAcountId
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$event = $this->remoteRequest(
 				'get',
-				'/events/' . $eventID . '?mode=live&accountId=' . $this->liveStripeAcountId
+				'/events/' . self::platformId( $eventID, 'evt' ) . '?mode=live&accountId=' . $this->liveStripeAcountId
 			);
 		} else {
 			$event = json_decode( $this->stripe->events->retrieve( $eventID )->toJSON() );
@@ -2493,6 +2607,7 @@ class Stripe {
 	 * Create a setup intent.
 	 * 
 	 * @param string|null $customerId Optional customer ID to attach to the SetupIntent
+	 * @param array<string,string> $metadata Such as the form the SetupIntent is created for.
 	 * 
 	 * @return \StripeWPFS\Stripe\Invoice
 	 * @throws \StripeWPFS\Stripe\Exception\ApiErrorException
@@ -2500,11 +2615,10 @@ class Stripe {
 	 * 
 	 * @see https://docs.stripe.com/api/setup_intents
 	 */
-	public function createSetupIntent( $customerId = null ) {
+	public function createSetupIntent( $customerId = null, array $metadata = [] ) {
 		$params = [
 			'usage' => 'off_session',
-			'metadata' => [
-			],
+			'metadata' => $metadata,
 			'automatic_payment_methods' => [
 				'enabled' => true,
 				'allow_redirects' => 'never', //setup intents do not support redirects
@@ -2584,7 +2698,7 @@ class Stripe {
 			$accountId = $this->apiMode === 'test' ? $this->testStripeAcountId : $this->liveStripeAcountId;
 			$intent = $this->remoteRequest(
 				'get',
-				'/setup_intents/' . $stripeSetupIntentId . '?mode=' . $this->apiMode . '&accountId=' . $accountId
+				'/setup_intents/' . self::platformId( $stripeSetupIntentId, 'seti' ) . '?mode=' . $this->apiMode . '&accountId=' . $accountId
 			);
 		} else {
 			$intent = json_decode( $this->stripe->setupIntents->retrieve( $stripeSetupIntentId )->toJSON() );
@@ -2605,13 +2719,13 @@ class Stripe {
 			if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 				$attachedPaymentMethod = $this->remoteRequest(
 					'post',
-					'/payment_methods/' . $currentPaymentMethod->id . '/attach?mode=test&accountId=' . $this->testStripeAcountId,
+					'/payment_methods/' . self::platformId( $currentPaymentMethod->id ) . '/attach?mode=test&accountId=' . $this->testStripeAcountId,
 					$params
 				);
 			} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 				$attachedPaymentMethod = $this->remoteRequest(
 					'post',
-					'/payment_methods/' . $currentPaymentMethod->id . '/attach?mode=live&accountId=' . $this->liveStripeAcountId,
+					'/payment_methods/' . self::platformId( $currentPaymentMethod->id ) . '/attach?mode=live&accountId=' . $this->liveStripeAcountId,
 					$params
 				);
 			} else {
@@ -2818,7 +2932,7 @@ class Stripe {
 					if ( $atPeriodEnd ) {
 						$this->remoteRequest(
 							'post',
-							'/subscriptions/' . $stripeSubscriptionId . '?mode=test&accountId=' . $this->testStripeAcountId,
+							'/subscriptions/' . self::platformId( $stripeSubscriptionId, 'sub' ) . '?mode=test&accountId=' . $this->testStripeAcountId,
 							[
 								'cancel_at_period_end' => true
 							]
@@ -2826,14 +2940,14 @@ class Stripe {
 					} else {
 						$cancellationResult = $this->remoteRequest(
 							'delete',
-							'/subscriptions/' . $stripeSubscriptionId . '?mode=test&accountId=' . $this->testStripeAcountId
+							'/subscriptions/' . self::platformId( $stripeSubscriptionId, 'sub' ) . '?mode=test&accountId=' . $this->testStripeAcountId
 						);
 					}
 				} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 					if ( $atPeriodEnd ) {
 						$this->remoteRequest(
 							'post',
-							'/subscriptions/' . $stripeSubscriptionId . '?mode=live&accountId=' . $this->liveStripeAcountId,
+							'/subscriptions/' . self::platformId( $stripeSubscriptionId, 'sub' ) . '?mode=live&accountId=' . $this->liveStripeAcountId,
 							[
 								'cancel_at_period_end' => true
 							]
@@ -2841,7 +2955,7 @@ class Stripe {
 					} else {
 						$cancellationResult = $this->remoteRequest(
 							'delete',
-							'/subscriptions/' . $stripeSubscriptionId . '?mode=live&accountId=' . $this->liveStripeAcountId
+							'/subscriptions/' . self::platformId( $stripeSubscriptionId, 'sub' ) . '?mode=live&accountId=' . $this->liveStripeAcountId
 						);
 					}
 				} else {
@@ -3002,12 +3116,12 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$subscription = $this->remoteRequest(
 				'get',
-				'/subscriptions/' . $subscriptionID . '?mode=test&accountId=' . $this->testStripeAcountId
+				'/subscriptions/' . self::platformId( $subscriptionID, 'sub' ) . '?mode=test&accountId=' . $this->testStripeAcountId
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$subscription = $this->remoteRequest(
 				'get',
-				'/subscriptions/' . $subscriptionID . '?mode=live&accountId=' . $this->liveStripeAcountId
+				'/subscriptions/' . self::platformId( $subscriptionID, 'sub' ) . '?mode=live&accountId=' . $this->liveStripeAcountId
 			);
 		} else {
 			$this->assertStripeClient();
@@ -3030,12 +3144,12 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$stripeSubscription = $this->remoteRequest(
 				'get',
-				'/subscriptions/' . $subscriptionId . '?mode=test&accountId=' . $this->testStripeAcountId . '&' . $query_string
+				'/subscriptions/' . self::platformId( $subscriptionId, 'sub' ) . '?mode=test&accountId=' . $this->testStripeAcountId . '&' . $query_string
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$stripeSubscription = $this->remoteRequest(
 				'get',
-				'/subscriptions/' . $subscriptionId . '?mode=live&accountId=' . $this->liveStripeAcountId . '&' . $query_string
+				'/subscriptions/' . self::platformId( $subscriptionId, 'sub' ) . '?mode=live&accountId=' . $this->liveStripeAcountId . '&' . $query_string
 			);
 		} else {
 			$this->assertStripeClient();
@@ -3190,13 +3304,13 @@ class Stripe {
 					if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 						$this->remoteRequest(
 							'post',
-							'/subscriptions/' . $stripeSubscriptionId . '?mode=test&accountId=' . $this->testStripeAcountId,
+							'/subscriptions/' . self::platformId( $stripeSubscriptionId, 'sub' ) . '?mode=test&accountId=' . $this->testStripeAcountId,
 							$parameters
 						);
 					} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 						$this->remoteRequest(
 							'post',
-							'/subscriptions/' . $stripeSubscriptionId . '?mode=live&accountId=' . $this->liveStripeAcountId,
+							'/subscriptions/' . self::platformId( $stripeSubscriptionId, 'sub' ) . '?mode=live&accountId=' . $this->liveStripeAcountId,
 							$parameters
 						);
 					} else {
@@ -3243,7 +3357,7 @@ class Stripe {
 	/**
 	 * The plan a subscription is changed to, retrieved with its product. Stripe refuses to move a subscription to a
 	 * plan, or a plan of a product, that the site owner archived, so a plan change to one is refused before the update
-	 * hooks fire.
+	 * hooks fire. So is a plan without a fixed amount, also when only its quantity changes.
 	 *
 	 * @param string $planId
 	 * @param bool $planUpdated Whether the subscription moves to this plan, rather than keeping it.
@@ -3261,6 +3375,10 @@ class Stripe {
 		}
 		if ( $planUpdated && Utils::isArchivedPrice( $plan ) ) {
 			throw new \Exception( __( 'This plan is no longer available. Please choose another plan.', 'wp-full-stripe-free' ) );
+		}
+		// A plan without a fixed amount (#848) can't be sold, nor its recovery fee repriced.
+		if ( ! is_int( $plan->unit_amount ) ) {
+			throw new \Exception( __( 'This plan is not available. Please choose another plan.', 'wp-full-stripe-free' ) );
 		}
 
 		return $plan;
@@ -3350,26 +3468,26 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$charge = $this->remoteRequest(
 				'get',
-				'/charges/' . $chargeId . '?mode=test&accountId=' . $this->testStripeAcountId
+				'/charges/' . self::platformId( $chargeId ) . '?mode=test&accountId=' . $this->testStripeAcountId
 			);
 
 			if ( isset( $charge ) ) {
 				return $this->remoteRequest(
 					'post',
-					'/charges/' . $chargeId . '/capture?mode=test&accountId=' . $this->testStripeAcountId
+					'/charges/' . self::platformId( $chargeId ) . '/capture?mode=test&accountId=' . $this->testStripeAcountId
 				);
 			}
 
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$charge = $this->remoteRequest(
 				'get',
-				'/charges/' . $chargeId . '?mode=live&accountId=' . $this->liveStripeAcountId
+				'/charges/' . self::platformId( $chargeId ) . '?mode=live&accountId=' . $this->liveStripeAcountId
 			);
 
 			if ( isset( $charge ) ) {
 				return $this->remoteRequest(
 					'post',
-					'/charges/' . $chargeId . '/capture?mode=live&accountId=' . $this->liveStripeAcountId
+					'/charges/' . self::platformId( $chargeId ) . '/capture?mode=live&accountId=' . $this->liveStripeAcountId
 				);
 			}
 		} else {
@@ -3401,12 +3519,12 @@ class Stripe {
 			if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 				$charge = $this->remoteRequest(
 					'get',
-					'/charges/' . $paymentIntent->latest_charge . '?mode=test&accountId=' . $this->testStripeAcountId
+					'/charges/' . self::platformId( $paymentIntent->latest_charge ) . '?mode=test&accountId=' . $this->testStripeAcountId
 				);
 			} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 				$charge = $this->remoteRequest(
 					'get',
-					'/charges/' . $paymentIntent->latest_charge . '?mode=live&accountId=' . $this->liveStripeAcountId
+					'/charges/' . self::platformId( $paymentIntent->latest_charge ) . '?mode=live&accountId=' . $this->liveStripeAcountId
 				);
 			} else {
 				$charge = json_decode( $this->stripe->charges->retrieve( $paymentIntent->latest_charge )->toJSON() );
@@ -3429,12 +3547,12 @@ class Stripe {
 			if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 				return $this->remoteRequest(
 					'post',
-					'/payment_intents/' . $paymentIntent->id . '/capture?mode=test&accountId=' . $this->testStripeAcountId
+					'/payment_intents/' . self::platformId( $paymentIntent->id ) . '/capture?mode=test&accountId=' . $this->testStripeAcountId
 				);
 			} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 				return $this->remoteRequest(
 					'post',
-					'/payment_intents/' . $paymentIntent->id . '/capture?mode=live&accountId=' . $this->liveStripeAcountId
+					'/payment_intents/' . self::platformId( $paymentIntent->id ) . '/capture?mode=live&accountId=' . $this->liveStripeAcountId
 				);
 			} else {
 				return json_decode( $this->stripe->paymentIntents->capture( $paymentIntentId )->toJSON() );
@@ -3494,12 +3612,12 @@ class Stripe {
 				if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 					return $this->remoteRequest(
 						'post',
-						'/payment_intents/' . $paymentIntent->id . '/cancel?mode=test&accountId=' . $this->testStripeAcountId
+						'/payment_intents/' . self::platformId( $paymentIntent->id ) . '/cancel?mode=test&accountId=' . $this->testStripeAcountId
 					);
 				} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 					return $this->remoteRequest(
 						'post',
-						'/payment_intents/' . $paymentIntent->id . '/cancel?mode=live&accountId=' . $this->liveStripeAcountId
+						'/payment_intents/' . self::platformId( $paymentIntent->id ) . '/cancel?mode=live&accountId=' . $this->liveStripeAcountId
 					);
 				} else {
 					return json_decode( $this->stripe->paymentIntents->cancel( $paymentIntentId )->toJSON() );
@@ -3545,14 +3663,14 @@ class Stripe {
 			$updateIntentBody['validLicense'] = $this->hasValidLicense();
 			$this->remoteRequest(
 				'post',
-				'/payment_intents/' . $paymentIntent->id . '?mode=test&accountId=' . $this->testStripeAcountId . '&apiVersion=' . $this->userVersion,
+				'/payment_intents/' . self::platformId( $paymentIntent->id ) . '?mode=test&accountId=' . $this->testStripeAcountId . '&apiVersion=' . $this->userVersion,
 				$updateIntentBody
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$updateIntentBody['validLicense'] = $this->hasValidLicense();
 			$this->remoteRequest(
 				'post',
-				'/payment_intents/' . $paymentIntent->id . '?mode=live&accountId=' . $this->liveStripeAcountId . '&apiVersion=' . $this->userVersion,
+				'/payment_intents/' . self::platformId( $paymentIntent->id ) . '?mode=live&accountId=' . $this->liveStripeAcountId . '&apiVersion=' . $this->userVersion,
 				$updateIntentBody
 			);
 		} else {
@@ -3616,6 +3734,34 @@ class Stripe {
 	}
 
 	/**
+	 * Sets the card a subscription bills, which Stripe uses before the customer's default card.
+	 *
+	 * @param string $stripeSubscriptionId
+	 * @param string $paymentMethodId
+	 * @throws \StripeWPFS\Stripe\Exception\ApiErrorException
+	 * @throws UserFriendlyException
+	 */
+	public function updateSubscriptionDefaultPaymentMethod( $stripeSubscriptionId, $paymentMethodId ): void {
+		$params = [ 'default_payment_method' => $paymentMethodId ];
+
+		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
+			$this->remoteRequest(
+				'post',
+				'/subscriptions/' . self::platformId( $stripeSubscriptionId ) . '?mode=test&accountId=' . $this->testStripeAcountId,
+				$params
+			);
+		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
+			$this->remoteRequest(
+				'post',
+				'/subscriptions/' . self::platformId( $stripeSubscriptionId ) . '?mode=live&accountId=' . $this->liveStripeAcountId,
+				$params
+			);
+		} else {
+			$this->stripe->subscriptions->update( $stripeSubscriptionId, $params );
+		}
+	}
+
+	/**
 	 * Update subscription metadata
 	 *
 	 * @param $stripeSubscription
@@ -3634,13 +3780,13 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			return $this->remoteRequest(
 				'post',
-				'/subscriptions/' . $stripeSubscription->id . '?mode=test&accountId=' . $this->testStripeAcountId,
+				'/subscriptions/' . self::platformId( $stripeSubscription->id ) . '?mode=test&accountId=' . $this->testStripeAcountId,
 				$subscriptionMetadata
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			return $this->remoteRequest(
 				'post',
-				'/subscriptions/' . $stripeSubscription->id . '?mode=live&accountId=' . $this->liveStripeAcountId,
+				'/subscriptions/' . self::platformId( $stripeSubscription->id ) . '?mode=live&accountId=' . $this->liveStripeAcountId,
 				$subscriptionMetadata
 			);
 		}
@@ -3662,7 +3808,7 @@ class Stripe {
 			$accountId = $this->apiMode === 'test' ? $this->testStripeAcountId : $this->liveStripeAcountId;
 			$setupIntent = $this->remoteRequest(
 				'post',
-				'/setup_intents/' . $setupIntent->id . '/confirm?mode=' . $this->apiMode . '&accountId=' . $accountId,
+				'/setup_intents/' . self::platformId( $setupIntent->id ) . '/confirm?mode=' . $this->apiMode . '&accountId=' . $accountId,
 				$params
 			);
 		} else {
@@ -3692,7 +3838,7 @@ class Stripe {
 			$accountId = $this->apiMode === 'test' ? $this->testStripeAcountId : $this->liveStripeAcountId;
 			$paymentIntent = $this->remoteRequest(
 				'post',
-				'/payment_intents/' . $paymentIntentId . '/confirm?mode=' . $this->apiMode . '&accountId=' . $accountId,
+				'/payment_intents/' . self::platformId( $paymentIntentId ) . '/confirm?mode=' . $this->apiMode . '&accountId=' . $accountId,
 				$params
 			);
 		} else {
@@ -3709,13 +3855,13 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$this->remoteRequest(
 				'post',
-				'/customers/' . $stripeCustomer->id . '?mode=test&accountId=' . $this->testStripeAcountId,
+				'/customers/' . self::platformId( $stripeCustomer->id ) . '?mode=test&accountId=' . $this->testStripeAcountId,
 				$params
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$this->remoteRequest(
 				'post',
-				'/customers/' . $stripeCustomer->id . '?mode=live&accountId=' . $this->liveStripeAcountId,
+				'/customers/' . self::platformId( $stripeCustomer->id ) . '?mode=live&accountId=' . $this->liveStripeAcountId,
 				$params
 			);
 		} else {
@@ -3798,14 +3944,14 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$invoice = $this->remoteRequest(
 				'post',
-				'/invoices/' . $stripeInvoiceId . '/pay?mode=test&accountId=' . $this->testStripeAcountId,
+				'/invoices/' . self::platformId( $stripeInvoiceId ) . '/pay?mode=test&accountId=' . $this->testStripeAcountId,
 				[ 'paid_out_of_band' => true ],
 				$headers
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$invoice = $this->remoteRequest(
 				'post',
-				'/invoices/' . $stripeInvoiceId . '/pay?mode=live&accountId=' . $this->liveStripeAcountId,
+				'/invoices/' . self::platformId( $stripeInvoiceId ) . '/pay?mode=live&accountId=' . $this->liveStripeAcountId,
 				[ 'paid_out_of_band' => true ],
 				$headers
 			);
@@ -3834,13 +3980,13 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$invoice = $this->remoteRequest(
 				'post',
-				'/invoices/' . $stripeInvoiceId . '/finalize?mode=test&accountId=' . $this->testStripeAcountId,
+				'/invoices/' . self::platformId( $stripeInvoiceId ) . '/finalize?mode=test&accountId=' . $this->testStripeAcountId,
 				$params
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$invoice = $this->remoteRequest(
 				'post',
-				'/invoices/' . $stripeInvoiceId . '/finalize?mode=live&accountId=' . $this->liveStripeAcountId,
+				'/invoices/' . self::platformId( $stripeInvoiceId ) . '/finalize?mode=live&accountId=' . $this->liveStripeAcountId,
 				$params
 			);
 		} else {
@@ -3918,12 +4064,12 @@ class Stripe {
 			if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 				$price = $this->remoteRequest(
 					'get',
-					'/prices/' . $priceId . '?mode=test&accountId=' . $this->testStripeAcountId . '&' . $query_string
+					'/prices/' . self::platformId( $priceId ) . '?mode=test&accountId=' . $this->testStripeAcountId . '&' . $query_string
 				);
 			} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 				$price = $this->remoteRequest(
 					'get',
-					'/prices/' . $priceId . '?mode=live&accountId=' . $this->liveStripeAcountId . '&' . $query_string
+					'/prices/' . self::platformId( $priceId ) . '?mode=live&accountId=' . $this->liveStripeAcountId . '&' . $query_string
 				);
 			} else {
 				$price = json_decode( $this->stripe->prices->retrieve( $priceId, $params )->toJSON() );
@@ -3965,12 +4111,12 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$price = $this->remoteRequest(
 				'get',
-				'/prices/' . $priceId . '?mode=test&accountId=' . $this->testStripeAcountId . '&' . $query_string
+				'/prices/' . self::platformId( $priceId ) . '?mode=test&accountId=' . $this->testStripeAcountId . '&' . $query_string
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$price = $this->remoteRequest(
 				'get',
-				'/prices/' . $priceId . '?mode=live&accountId=' . $this->liveStripeAcountId . '&' . $query_string
+				'/prices/' . self::platformId( $priceId ) . '?mode=live&accountId=' . $this->liveStripeAcountId . '&' . $query_string
 			);
 		} else {
 			$price = json_decode( $this->stripe->prices->retrieve(
@@ -3998,13 +4144,13 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$taxId = $this->remoteRequest(
 				'post',
-				'/customers/' . $stripeCustomerId . '/tax_ids?mode=test&accountId=' . $this->testStripeAcountId,
+				'/customers/' . self::platformId( $stripeCustomerId ) . '/tax_ids?mode=test&accountId=' . $this->testStripeAcountId,
 				$taxBody
 			);
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$taxId = $this->remoteRequest(
 				'post',
-				'/customers/' . $stripeCustomerId . '/tax_ids?mode=live&accountId=' . $this->liveStripeAcountId,
+				'/customers/' . self::platformId( $stripeCustomerId ) . '/tax_ids?mode=live&accountId=' . $this->liveStripeAcountId,
 				$taxBody
 			);
 		} else {
@@ -4024,13 +4170,13 @@ class Stripe {
 		if ( $this->apiMode === 'test' && $this->usingWpTestPlatform ) {
 			$taxIds = $this->remoteRequest(
 				'get',
-				'/customers/' . $stripeCustomerId . '/tax_ids?mode=test&accountId=' . $this->testStripeAcountId
+				'/customers/' . self::platformId( $stripeCustomerId ) . '/tax_ids?mode=test&accountId=' . $this->testStripeAcountId
 			);
 			$taxIds = $taxIds->data;
 		} elseif ( $this->apiMode === 'live' && $this->usingWpLivePlatform ) {
 			$taxIds = $this->remoteRequest(
 				'get',
-				'/customers/' . $stripeCustomerId . '/tax_ids?mode=live&accountId=' . $this->liveStripeAcountId
+				'/customers/' . self::platformId( $stripeCustomerId ) . '/tax_ids?mode=live&accountId=' . $this->liveStripeAcountId
 			);
 			$taxIds = $taxIds->data;
 		} else {

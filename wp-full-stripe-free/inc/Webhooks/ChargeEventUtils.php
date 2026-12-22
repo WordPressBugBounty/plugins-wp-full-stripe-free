@@ -2,6 +2,8 @@
 
 namespace ThemeIsle\WPFullPay\Webhooks;
 
+use ThemeIsle\WPFullPay\Payments\LatestCharge;
+
 trait ChargeEventUtils
 {
 	/**
@@ -94,7 +96,8 @@ trait ChargeEventUtils
 
 	/**
 	 * Copies the charge's state onto its donation, or onto its payment when there is no donation. A refunded one stays
-	 * refunded.
+	 * refunded. A paid charge of another amount than the payment's draft approved leaves the payment as it was, and is
+	 * logged (#837).
 	 *
 	 * @param \StripeWPFS\Stripe\Charge|object $charge
 	 * @param array{expired?: true, failureCode?: string|null, failureMessage?: string|null} $fields More columns to set, named as in the donations table.
@@ -126,7 +129,9 @@ trait ChargeEventUtils
 			foreach ($fields as $column => $value) {
 				$data[$paymentColumns[$column] ?? $column] = $value;
 			}
-			$this->db->updatePaymentByEventId($charge->payment_intent, $data);
+			if (!$this->db->updatePaymentByCharge($charge->payment_intent, $charge, $data)) {
+				$this->logger->error(__FUNCTION__, LatestCharge::describeUnapprovedCharge($charge->payment_intent, $charge));
+			}
 		}
 	}
 }

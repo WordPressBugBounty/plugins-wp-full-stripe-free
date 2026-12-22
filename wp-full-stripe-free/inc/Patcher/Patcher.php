@@ -5,6 +5,7 @@ namespace ThemeIsle\WPFullPay\Patcher;
 use ThemeIsle\WPFullPay\Logging\LoggerService;
 use ThemeIsle\WPFullPay\Options;
 use ThemeIsle\WPFullPay\Patcher\Patches\AddUniquePaymentIntentKeyToReports;
+use ThemeIsle\WPFullPay\Patcher\Patches\InvalidateCustomerPortalSessionsInLocalTime;
 use ThemeIsle\WPFullPay\Patcher\Patches\MigrateFeeRecoverySettings;
 use ThemeIsle\WPFullPay\Patcher\Patches\SetMissingTaxTypeOfPaymentForms;
 use ThemeIsle\WPFullPay\Patcher\Patches\SetRefundedAmountOfRefundedReports;
@@ -57,6 +58,7 @@ class Patcher {
 			new AddUniquePaymentIntentKeyToReports( $loggerService ),
 			new SetMissingTaxTypeOfPaymentForms( $loggerService ),
 			new SetRefundedAmountOfRefundedReports( $loggerService ),
+			new InvalidateCustomerPortalSessionsInLocalTime( $loggerService ),
 		];
 	}
 

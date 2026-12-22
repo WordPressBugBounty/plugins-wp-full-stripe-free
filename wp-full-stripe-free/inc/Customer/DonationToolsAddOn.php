@@ -237,7 +237,11 @@ trait DonationToolsAddOn {
 			null :
 			'wpfs-donation-subscription-' . hash( 'sha256', (string) wp_json_encode( [ $customerId, $paymentMethodId, $plan->id, $amount, $additionalItems ] ) );
 
-		return $this->stripe->subscribeCustomerToPlan( $customerId, $plan->id, $amount, $metadata, $additionalItems, $idempotencyKey );
+		// The card saved on the customer, which is an earlier copy of the same card when the customer had one.
+		$savedPaymentMethod = $donationFormModel->getStripePaymentMethod();
+		$subscriptionPaymentMethodId = isset( $savedPaymentMethod->id ) ? $savedPaymentMethod->id : $paymentMethodId;
+
+		return $this->stripe->subscribeCustomerToPlan( $customerId, $plan->id, $amount, $metadata, $additionalItems, $idempotencyKey, $subscriptionPaymentMethodId );
 	}
 
 	/**

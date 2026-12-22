@@ -71,7 +71,8 @@ class ThankYouPostProcessor {
         ];
 
         $content = apply_filters( 'fullstripe_thank_you_output', $content, $params );
-        $result = $this->replacer->replaceMacrosWithHtmlEscape( $content );
+        // ThankYou::thankYouSuccessShortCode() runs the content's shortcodes after this.
+        $result = $this->replacer->replaceMacrosWithHtmlEscapeInShortcodeContent( $content );
 
         return $result;
     }

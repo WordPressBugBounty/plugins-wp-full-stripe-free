@@ -5,6 +5,7 @@ namespace ThemeIsle\WPFullPay\Customer;
 use ThemeIsle\WPFullPay\Checkout\CheckoutSubmissionService;
 use ThemeIsle\WPFullPay\Context\FindStripeCustomerAddOn;
 use ThemeIsle\WPFullPay\Context\StaticContextAddOn;
+use ThemeIsle\WPFullPay\CustomerPortal\CustomerPortalService;
 use ThemeIsle\WPFullPay\Database;
 use ThemeIsle\WPFullPay\Exceptions\InvalidTaxIdException;
 use ThemeIsle\WPFullPay\Exceptions\UserFriendlyException;
@@ -18,6 +19,7 @@ use ThemeIsle\WPFullPay\Forms\Models\InlineDonationFormModel;
 use ThemeIsle\WPFullPay\Forms\Models\InlinePaymentFormModel;
 use ThemeIsle\WPFullPay\Forms\Models\InlineSubscriptionFormModel;
 use ThemeIsle\WPFullPay\Forms\Models\PaymentFormModel;
+use ThemeIsle\WPFullPay\Forms\Validators\StoredFieldLengths;
 use ThemeIsle\WPFullPay\Forms\Models\SubscriptionFormModel;
 use ThemeIsle\WPFullPay\Forms\Views\DonationFormViewConstants;
 use ThemeIsle\WPFullPay\Forms\Views\FormView;
@@ -58,6 +60,7 @@ use ThemeIsle\WPFullPay\TransactionData\SaveCardTransactionData;
 use ThemeIsle\WPFullPay\TransactionData\SubscriptionTransactionData;
 use ThemeIsle\WPFullPay\TransactionData\TransactionDataService;
 use ThemeIsle\WPFullPay\Utils;
+use ThemeIsle\WPFullPay\Webhooks\InvoiceEventProcessor;
 
 /**
  * Class Customer deals with customer front-end input i.e. payment forms submission
@@ -100,6 +103,9 @@ class Customer {
 	/** @var string[] The one-time donation values the save request signs. */
 	const DONATION_CHARGE_BASIS_KEYS = [ self::METADATA_KEY_DONATION_AMOUNT, self::METADATA_KEY_FEE_RECOVERY_ACCEPTED, self::METADATA_KEY_RECOVERY_FEE ];
 
+	/** @var string[] The PaymentIntent's binding, which the save request signs with its values: they hold on that form only (#845). */
+	const DONATION_CHARGE_BINDING_KEYS = [ PaymentIntentBinding::METADATA_KEY_FORM_TYPE, PaymentIntentBinding::METADATA_KEY_FORM_NAME, PaymentIntentBinding::METADATA_KEY_FORM_ID ];
+
 	// PaymentIntent metadata key naming the subscription whose first invoice a recurring donation's
 	// PaymentIntent pays, so the request after 3D Secure finishes that subscription (#738).
 	/** @var string Metadata key for the subscription of a recurring donation. */
@@ -107,6 +113,12 @@ class Customer {
 
 	/** @var string Metadata key for the invoice an inline payment was given, which a retry finishing its completion reuses. */
 	const METADATA_KEY_INVOICE_ID = 'wpfs_invoice_id';
+
+	/**
+	 * @var string Metadata key for the product name of a one-time donation whose bank debit was still processing on an
+	 *      invoice form: charge.succeeded gives it its paid invoice once the debit settled (#840).
+	 */
+	const METADATA_KEY_INVOICE_WHEN_CHARGED = 'wpfs_invoice_when_charged';
 
 	/** @var string Metadata key for a donation's custom fields, as its save request or first request recorded them. */
 	const METADATA_KEY_CUSTOM_FIELDS = 'custom_fields';
@@ -122,6 +134,18 @@ class Customer {
 		\StripeWPFS\Stripe\PaymentIntent::STATUS_SUCCEEDED,
 		\StripeWPFS\Stripe\PaymentIntent::STATUS_REQUIRES_CAPTURE,
 		\StripeWPFS\Stripe\PaymentIntent::STATUS_PROCESSING,
+	];
+
+	/**
+	 * @var list<string> Statuses of a one-time donation's PaymentIntent that its charge request goes on with: charged,
+	 *      held for capture, still processing, or waiting for the request to confirm it or for the donor to authenticate.
+	 */
+	const FINISHABLE_DONATION_PAYMENT_INTENT_STATUSES = [
+		\StripeWPFS\Stripe\PaymentIntent::STATUS_SUCCEEDED,
+		\StripeWPFS\Stripe\PaymentIntent::STATUS_REQUIRES_CAPTURE,
+		\StripeWPFS\Stripe\PaymentIntent::STATUS_PROCESSING,
+		\StripeWPFS\Stripe\PaymentIntent::STATUS_REQUIRES_CONFIRMATION,
+		\StripeWPFS\Stripe\PaymentIntent::STATUS_REQUIRES_ACTION,
 	];
 
 	/** @var int Seconds after which the claim of a request completing a payment counts as abandoned. */
@@ -439,9 +463,9 @@ class Customer {
 			$form_type = isset( $_POST['type' ] ) ? sanitize_text_field( $_POST['type'] ) : Main::FORM_TYPE_INLINE_PAYMENT;
 
 			/*
-				NOTE 1.1: All the forms call this endpoint to get the client secret, but only the one-time and inline-donation payment is processing at full.
-
-				For all the form that enters, the `validateForm` method is working only with InlinePaymentFormModel and InlineDonationFormModel branch check. This makes that $paymentFormModel->getForm() to be null for all other forms (since it fails the DB lookup), thus using only the `createSetupIntent`.
+				NOTE 1.1: All the inline forms call this endpoint to get the client secret. Payment and save-card forms are
+				bound as inline payment forms, donation and subscription forms with their own models. A request whose form
+				isn't found for its type is refused below, before any Stripe call (#834).
 			*/
 			$paymentFormModel = $this->getFormModel( $form_type );
 			// This step creates the Stripe object, so the captcha must be verified against
@@ -449,8 +473,11 @@ class Customer {
 			$paymentFormModel->setRequireFreshCaptcha( true );
 			$bindingResult = $paymentFormModel->bind();
 
+			// A value longer than the column that records it refuses every form type: the charge couldn't be recorded (#845).
+			$isTooLong = StoredFieldLengths::addErrors( $bindingResult, $paymentFormModel );
+
 			// Block donation forms on validation errors before creating a PaymentIntent.
-			$blockBeforeIntent = Main::FORM_TYPE_INLINE_DONATION === $form_type
+			$blockBeforeIntent = $isTooLong || ( Main::FORM_TYPE_INLINE_DONATION === $form_type
 				? $bindingResult->hasErrors()
 				: (
 					// Other inline forms create Stripe objects here, so bad or
@@ -465,7 +492,9 @@ class Customer {
 							|| $bindingResult->hasFieldErrors( PaymentFormModel::PARAM_WPFS_CUSTOM_AMOUNT_UNIQUE )
 						)
 					)
-				);
+				) );
+			// A request naming no form of its type was checked against nothing, captcha included (#834).
+			$blockBeforeIntent = $blockBeforeIntent || is_null( $paymentFormModel->getForm() );
 
 			if ( $blockBeforeIntent ) {
 				$return = Utils::generateReturnValueFromBindings( $bindingResult );
@@ -482,8 +511,7 @@ class Customer {
 				exit;
 			}
 
-			$email = isset( $_POST['wpfs-card-holder-email'] ) ? sanitize_email( $_POST['wpfs-card-holder-email'] ) : null;
-			$intent = $this->createClientSecretIntent( $form_type, $paymentFormModel, $this->findExistingStripeCustomerIdByEmail( $email ) );
+			$intent = $this->createClientSecretIntent( $form_type, $paymentFormModel, $this->findExistingStripeCustomerIdForSetup( $paymentFormModel ) );
 			$result = $intent['clientSecret'];
 			$intent_type = $intent['intentType'];
 		} catch (\Exception $ex) {
@@ -508,13 +536,18 @@ class Customer {
 	}
 
 	/**
-	 * The Customer to attach a SetupIntent to, so a reused email doesn't fail confirmation.
+	 * The Customer to attach a SetupIntent to, so a reused email doesn't fail confirmation: the one the completion
+	 * uses, which can't take a card attached to another customer.
+	 *
+	 * @param InlineDonationFormModel|InlinePaymentFormModel|InlineSubscriptionFormModel $paymentFormModel
+	 * @throws \StripeWPFS\Stripe\Exception\ApiErrorException
 	 */
-	private function findExistingStripeCustomerIdByEmail( ?string $email ): ?string {
-		if ( empty( $email ) ) {
+	private function findExistingStripeCustomerIdForSetup( $paymentFormModel ): ?string {
+		$ctx = $this->createCustomerContext( $paymentFormModel );
+		if ( empty( $ctx->cardHolderEmail ) ) {
 			return null;
 		}
-		$existingCustomer = $this->findStripeCustomerByEmail( $email );
+		$existingCustomer = $this->findStripeCustomerForSubmission( $paymentFormModel, $ctx );
 
 		return $existingCustomer ? $existingCustomer->id : null;
 	}
@@ -522,7 +555,7 @@ class Customer {
 	/**
 	 * Creates the intent the form's Payment Element confirms.
 	 *
-	 * @param InlineDonationFormModel|InlinePaymentFormModel $paymentFormModel
+	 * @param InlineDonationFormModel|InlinePaymentFormModel|InlineSubscriptionFormModel $paymentFormModel
 	 *
 	 * @return array{clientSecret: string, intentType: 'payment'|'setup'}
 	 */
@@ -559,7 +592,7 @@ class Customer {
 			|| $supportRecurring
 		) {
 			// depending on the form capabilities we need to create payment intent or setup intent
-			$intent = $this->stripe->createSetupIntent( $customerId );
+			$intent = $this->stripe->createSetupIntent( $customerId, $bindingMetadata );
 			$intentType = "setup";
 		} else {
 			$intent = $this->stripe->createPaymentIntent(
@@ -615,6 +648,8 @@ class Customer {
 		try {
 
 			$paymentFormModel = new InlinePaymentFormModel( $this->loggerService );
+			// The return from Stripe's redirect binds the same way, without a captcha to check.
+			$paymentFormModel->setCheckCaptchaFirst( true );
 			$bindingResult = $this->bindChargedPayment( $paymentFormModel );
 
 			// Stripe charged what the draft approved, and the form checked the draft's request. The form as edited since,
@@ -697,7 +732,8 @@ class Customer {
 			$bindingResult = $donationFormModel->bind();
 
 			// A donation Stripe already charged is checked against what it was charged for, which the form checked, not
-			// the form as edited since.
+			// the form as edited since. As in isChargedDraftPayment(), the lookup runs without a captcha by design
+			// (#834).
 			$isChargedDonation = $bindingResult->hasErrors()
 				&& ( $this->bindToChargedDonation( $donationFormModel ) || $this->bindToChargedRecurringDonation( $donationFormModel ) );
 			// Bound again, the request still refused only has its custom field values filtered here.
@@ -779,8 +815,9 @@ class Customer {
 	 * @param PaymentFormModel $saveCardFormModel
 	 * @param SaveCardTransactionData $transactionData
 	 * @param \StripeWPFS\Stripe\Customer $stripeCustomer
+	 * @param string $setupIntentId The SetupIntent that set the card up.
 	 */
-	protected function fireAfterInlineSaveCardAction( $saveCardFormModel, $transactionData, $stripeCustomer ) {
+	protected function fireAfterInlineSaveCardAction( $saveCardFormModel, $transactionData, $stripeCustomer, string $setupIntentId ) {
 		$replacer = new SaveCardMacroReplacer( $saveCardFormModel->getForm(), $transactionData, $this->loggerService );
 
 		$params = [
@@ -793,11 +830,126 @@ class Customer {
 			'decoratedPlaceholders' => $replacer->getDecoratedKeyValuePairs(),
 		];
 
-		do_action( Main::ACTION_NAME_AFTER_SAVE_CARD, $params );
-		do_action( Main::ACTION_NAME_FIRE_WEBHOOK, $saveCardFormModel->getForm(), $params );
+		$this->runCardSaveEffectOnce(
+			$setupIntentId,
+			'after_save_action',
+			static function () use ( $params ): void {
+				do_action( Main::ACTION_NAME_AFTER_SAVE_CARD, $params );
+			}
+		);
+		$this->runCardSaveEffectOnce(
+			$setupIntentId,
+			'webhook',
+			static function () use ( $saveCardFormModel, $params ): void {
+				do_action( Main::ACTION_NAME_FIRE_WEBHOOK, $saveCardFormModel->getForm(), $params );
+			}
+		);
 	}
 
 	/**
+	 * Runs an effect of the card save of a SetupIntent at most once, a failed run included: the retry finishing the
+	 * save skips an effect that run started, so no listener hears of the card twice (#843).
+	 *
+	 * An effect that can refuse the save, the before-save action, counts only once it returned, so a listener that
+	 * refused the card refuses every resend too.
+	 *
+	 * Known limitation: a resend takes over a claim older than COMPLETION_CLAIM_TIMEOUT, as for payments, even when the
+	 * request holding it is still running, such as one held up by a listener. Both requests may then run the same
+	 * effect.
+	 *
+	 * @param string $setupIntentId
+	 * @param string $effectName
+	 * @param callable(): void $effect
+	 * @param bool $canRefuse Whether the effect throws to refuse the save.
+	 * @return void
+	 * @throws \Exception When the effect couldn't be recorded: the run stops, and the retry runs it.
+	 */
+	private function runCardSaveEffectOnce( string $setupIntentId, string $effectName, callable $effect, bool $canRefuse = false ): void {
+		$key = self::getCardSaveEffectsKey( $setupIntentId );
+		/** @var list<string> $done */
+		$done = (array) get_option( $key, [] );
+		if ( in_array( $effectName, $done, true ) ) {
+			return;
+		}
+		if ( $canRefuse ) {
+			$effect();
+		}
+		// The effect is new to the list, so update_option() returns false only when the write failed.
+		if ( ! update_option( $key, array_merge( $done, [ $effectName ] ), false ) ) {
+			throw new \Exception( sprintf( 'Cannot record the %s of the card save of SetupIntent %s.', $effectName, $setupIntentId ) );
+		}
+		if ( ! $canRefuse ) {
+			$effect();
+		}
+	}
+
+	/**
+	 * Records the card a SetupIntent saved, unless a row has it already. A request whose claim a resend took over while
+	 * it ran checked for the row before its before-save action, so the check runs again under a lock (#843).
+	 *
+	 * Known limitation: like the claim, a lock older than COMPLETION_CLAIM_TIMEOUT is taken over even while its request
+	 * still runs. A request held that long inside the insert, such as by a fullstripe_insert_card_data listener, can
+	 * then record the card a second time.
+	 *
+	 * @param PaymentFormModel $paymentFormModel
+	 * @param SaveCardTransactionData $transactionData
+	 * @param string $setupIntentId
+	 * @return bool False when another request is recording the card, whose insert can still fail.
+	 */
+	private function recordSavedCardOnce( $paymentFormModel, $transactionData, string $setupIntentId ): bool {
+		global $wpdb;
+
+		$lockKey = 'wpfs_recording_card_' . $setupIntentId;
+		$lock = static function () use ( $wpdb, $lockKey ): bool {
+			return 1 === $wpdb->query(
+				$wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'off')", $lockKey, (string) time() )
+			);
+		};
+		$locked = $lock();
+		if ( ! $locked ) {
+			// A lock this old was left by a request that died while inserting the row.
+			$lockedAt = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $lockKey ) );
+			if ( ! is_null( $lockedAt ) && time() - (int) $lockedAt >= self::COMPLETION_CLAIM_TIMEOUT ) {
+				$wpdb->delete( $wpdb->options, [ 'option_name' => $lockKey, 'option_value' => $lockedAt ] );
+				$locked = $lock();
+			}
+		}
+		wp_cache_delete( $lockKey, 'options' );
+		wp_cache_delete( 'notoptions', 'options' );
+		if ( ! $locked ) {
+			return false;
+		}
+
+		try {
+			if ( ! $this->db->isCheckoutSavedCardRecorded( $setupIntentId ) ) {
+				$this->db->insertSavedCard( $paymentFormModel, $transactionData, $setupIntentId );
+			}
+		} finally {
+			delete_option( $lockKey );
+		}
+
+		return true;
+	}
+
+	/**
+	 * @param string $setupIntentId
+	 * @return string The option listing the effects the card save of the SetupIntent started.
+	 */
+	private static function getCardSaveEffectsKey( string $setupIntentId ): string {
+		return 'wpfs_card_save_effects_' . $setupIntentId;
+	}
+
+	/**
+	 * The option keeping the customer the card save of a SetupIntent created, until the save finishes.
+	 */
+	private static function getCardSaveCustomerKey( string $setupIntentId ): string {
+		return 'wpfs_card_save_customer_' . $setupIntentId;
+	}
+
+	/**
+	 * Saves the card a SetupIntent of the form set up, which the browser confirmed with Stripe, 3-D Secure included,
+	 * so a later off-session charge can use it (#843). Once per SetupIntent.
+	 *
 	 * @param PaymentFormModel $paymentFormModel
 	 *
 	 * @return ChargeResult
@@ -806,20 +958,92 @@ class Customer {
 		$this->logger->debug( __FUNCTION__, 'CALLED' );
 
 		$setupIntentResult = new SetupIntentResult();
-		$transactionData = null;
 
-		// Find or create the customer once; both branches below save the card on it.
-		$createCustomerOptions = new CreateCustomerOptions();
-		$createCustomerOptions->addMetadata = true;
-		$this->createOrRetrieveCustomerByFormModel( $paymentFormModel, $createCustomerOptions );
+		$setupIntent = $this->findSetupIntentOfCardSave( $paymentFormModel );
+		if ( is_null( $setupIntent ) ) {
+			return $this->createPaymentIntentResultFailed(
+				$setupIntentResult,
+				/* translators: Banner title of failed transaction */
+				__( 'Failed', 'wp-full-stripe-free' ),
+				__( 'Invalid request', 'wp-full-stripe-free' )
+			);
+		}
 
-		if ( empty( $paymentFormModel->getStripeSetupIntentId() ) ) {
-			// The frontend already confirmed a SetupIntent via stripe.confirmSetup()
-			// We cannot create another SetupIntent with the same PaymentMethod
-			// Instead, go directly to the success flow and save the card on the customer found above.
-			$this->logger->debug( __FUNCTION__, 'Processing PaymentMethod directly (frontend already confirmed SetupIntent)...' );
+		if (
+			\StripeWPFS\Stripe\SetupIntent::STATUS_REQUIRES_ACTION === $setupIntent->status
+			&& 'use_stripe_sdk' === $setupIntent->next_action->type
+		) {
+			$this->logger->debug( __FUNCTION__, 'SetupIntent requires action...' );
 
-			$this->fireBeforeInlineSaveCardAction( $paymentFormModel, $transactionData );
+			// The request posted this client secret, so it goes back only to the browser that has it.
+			$setupIntentResult->setSuccess( false );
+			$setupIntentResult->setRequiresAction( true );
+			$setupIntentResult->setSetupIntentClientSecret( $setupIntent->client_secret );
+			$setupIntentResult->setMessageTitle(
+				/* translators: Banner title of pending transaction requiring a second factor authentication (SCA/PSD2) */
+				__( 'Action required', 'wp-full-stripe-free' )
+			);
+			$setupIntentResult->setMessage(
+				/* translators: Banner message of a pending card saving transaction requiring a second factor authentication (SCA/PSD2) */
+				__( 'Saving this card requires additional action before completion!', 'wp-full-stripe-free' )
+			);
+
+			return $setupIntentResult;
+		}
+
+		if ( \StripeWPFS\Stripe\SetupIntent::STATUS_SUCCEEDED !== $setupIntent->status ) {
+			return $this->createPaymentIntentResultFailed(
+				$setupIntentResult,
+				/* translators: Banner title of failed transaction */
+				__( 'Failed', 'wp-full-stripe-free' ),
+				sprintf(
+					/* translators: %s: status reported by Stripe */
+					__( "Invalid SetupIntent status '%s'.", 'wp-full-stripe-free' ),
+					$setupIntent->status
+				)
+			);
+		}
+
+		// Saved and reported: the request that saved the card released its claim.
+		if ( $this->db->isCheckoutSavedCardRecorded( $setupIntent->id ) && is_null( $this->findPaymentCompletionClaim( $setupIntent->id ) ) ) {
+			return $this->createSavedCardResult( $setupIntentResult );
+		}
+		// The payments' completion claim, keyed by the intent's id, keeps two requests from saving the card twice.
+		$claim = $this->claimPaymentCompletion( $setupIntent->id );
+		if ( is_null( $claim ) ) {
+			return $this->createPaymentIntentResultFailed(
+				$setupIntentResult,
+				/* translators: Banner title of failed transaction */
+				__( 'Failed', 'wp-full-stripe-free' ),
+				/* translators: Banner message of a card save that another request of the same customer is completing */
+				__( 'This card is already being saved. Reload the page in a moment to see the result.', 'wp-full-stripe-free' )
+			);
+		}
+
+		$abandoned = false;
+		$leftToRecorder = false;
+		try {
+			// Another request may have saved the card between the check above and the claim. One that failed after
+			// recording it left its claim, which this request took over to finish the work.
+			$isRecorded = $this->db->isCheckoutSavedCardRecorded( $setupIntent->id );
+			if ( 'new' === $claim && $isRecorded ) {
+				return $this->createSavedCardResult( $setupIntentResult );
+			}
+
+			$createCustomerOptions = new CreateCustomerOptions();
+			$createCustomerOptions->addMetadata = true;
+			$createCustomerOptions->setUpForCustomerId = $setupIntent->customer ?? null;
+			$createCustomerOptions->setupIntentId = $setupIntent->id;
+			$this->createOrRetrieveCustomerByFormModel( $paymentFormModel, $createCustomerOptions );
+
+			$this->runCardSaveEffectOnce(
+				$setupIntent->id,
+				'before_save_action',
+				function () use ( $paymentFormModel ): void {
+					$this->fireBeforeInlineSaveCardAction( $paymentFormModel, null );
+				},
+				true
+			);
 
 			$paymentFormModel->setTransactionId( $paymentFormModel->getStripeCustomer()->id );
 			$transactionData = TransactionDataService::createSaveCardDataByModel( $paymentFormModel );
@@ -831,99 +1055,98 @@ class Customer {
 			// Only the description: the before-save hook may have updated the customer since it was retrieved.
 			$this->stripe->updateCustomerDescription( $stripeCustomer, $stripeCardSavedDescription );
 
-			$this->db->insertSavedCard( $paymentFormModel, $transactionData );
+			if ( ! $isRecorded && ! $this->recordSavedCardOnce( $paymentFormModel, $transactionData, $setupIntent->id ) ) {
+				// The request recording the card finishes the save, and releases the claim and the effect markers.
+				$leftToRecorder = true;
 
-			$this->fireAfterInlineSaveCardAction( $paymentFormModel, $transactionData, $stripeCustomer );
-
-			$setupIntentResult->setRequiresAction( false );
-			$setupIntentResult->setSuccess( true );
-			$setupIntentResult->setMessageTitle(
-				/* translators: Banner title of successful transaction */
-				__( 'Success', 'wp-full-stripe-free' )
-			);
-			$setupIntentResult->setMessage(
-				/* translators: Banner message of saving card successfully */
-				__( 'Saving Card Successful!', 'wp-full-stripe-free' )
-			);
-
-		} else {
-			$this->logger->debug( __FUNCTION__, 'Retrieving SetupIntent...' );
-
-			$setupIntent = $this->stripe->retrieveSetupIntent( $paymentFormModel->getStripeSetupIntentId() );
-
-			if ( isset( $setupIntent ) ) {
-				if (
-					\StripeWPFS\Stripe\SetupIntent::STATUS_REQUIRES_ACTION === $setupIntent->status
-					&& 'use_stripe_sdk' === $setupIntent->next_action->type
-				) {
-					$this->logger->debug( __FUNCTION__, 'SetupIntent requires action...' );
-
-					$setupIntentResult->setSuccess( false );
-					$setupIntentResult->setRequiresAction( true );
-					$setupIntentResult->setSetupIntentClientSecret( $setupIntent->client_secret );
-					$setupIntentResult->setMessageTitle(
-						/* translators: Banner title of pending transaction requiring a second factor authentication (SCA/PSD2) */
-						__( 'Action required', 'wp-full-stripe-free' )
-					);
-					$setupIntentResult->setMessage(
-						/* translators: Banner message of a pending card saving transaction requiring a second factor authentication (SCA/PSD2) */
-						__( 'Saving this card requires additional action before completion!', 'wp-full-stripe-free' )
-					);
-				} elseif ( \StripeWPFS\Stripe\SetupIntent::STATUS_SUCCEEDED === $setupIntent->status ) {
-					$this->logger->debug( __FUNCTION__, 'SetupIntent succeeded.' );
-
-					$this->fireBeforeInlineSaveCardAction( $paymentFormModel, $transactionData );
-
-					$paymentFormModel->setTransactionId( $paymentFormModel->getStripeCustomer()->id );
-					$transactionData = TransactionDataService::createSaveCardDataByModel( $paymentFormModel );
-					$transactionData->setTransactionId( $paymentFormModel->getTransactionId() );
-					$stripeCardSavedDescription = Utils::prepareStripeCardSavedDescription( $this->staticContext, $paymentFormModel, $transactionData );
-
-					$stripeCustomer = $paymentFormModel->getStripeCustomer();
-					$stripeCustomer->description = $stripeCardSavedDescription;
-					// Only the description: the before-save hook may have updated the customer since it was retrieved.
-					$this->stripe->updateCustomerDescription( $stripeCustomer, $stripeCardSavedDescription );
-
-					$this->db->insertSavedCard( $paymentFormModel, $transactionData );
-
-					$this->fireAfterInlineSaveCardAction( $paymentFormModel, $transactionData, $stripeCustomer );
-
-					$setupIntentResult->setRequiresAction( false );
-					$setupIntentResult->setSuccess( true );
-					$setupIntentResult->setMessageTitle(
-						/* translators: Banner title of successful transaction */
-						__( 'Success', 'wp-full-stripe-free' )
-					);
-					$setupIntentResult->setMessage(
-						/* translators: Banner message of saving card successfully */
-						__( 'Saving Card Successful!', 'wp-full-stripe-free' )
-					);
-				} else {
-					$setupIntentResult->setSuccess( false );
-					$setupIntentResult->setMessageTitle(
-						/* translators: Banner title of failed transaction */
-						__( 'Failed', 'wp-full-stripe-free' )
-					);
-					$setupIntentResult->setMessage(
-						sprintf(
-							/* translators: %s: status reported by Stripe */
-							__( "Invalid SetupIntent status '%s'.", 'wp-full-stripe-free' ),
-							$setupIntent->status
-						)
-					);
-				}
+				return $this->createPaymentIntentResultFailed(
+					$setupIntentResult,
+					/* translators: Banner title of failed transaction */
+					__( 'Failed', 'wp-full-stripe-free' ),
+					/* translators: Banner message of a card save that another request of the same customer is completing */
+					__( 'This card is already being saved. Reload the page in a moment to see the result.', 'wp-full-stripe-free' )
+				);
 			}
-		}
 
-		$this->handleRedirect( $paymentFormModel, $transactionData, $setupIntentResult );
+			$this->fireAfterInlineSaveCardAction( $paymentFormModel, $transactionData, $stripeCustomer, $setupIntent->id );
 
-		if ( $setupIntentResult->isSuccess() ) {
+			$this->createSavedCardResult( $setupIntentResult );
+
+			$this->handleRedirect( $paymentFormModel, $transactionData, $setupIntentResult );
+
 			if ( Mailer::canSendSaveCardPluginReceipt( $paymentFormModel->getForm() ) ) {
-				$this->mailer->sendSaveCardNotification( $paymentFormModel->getForm(), $transactionData );
+				$this->runCardSaveEffectOnce(
+					$setupIntent->id,
+					'receipt',
+					function () use ( $paymentFormModel, $transactionData ): void {
+						$this->mailer->sendSaveCardNotification( $paymentFormModel->getForm(), $transactionData );
+					}
+				);
+			}
+		} catch ( \Throwable $ex ) {
+			$abandoned = true;
+			$this->abandonPaymentCompletion( $setupIntent->id );
+			throw $ex;
+		} finally {
+			if ( ! $abandoned && ! $leftToRecorder ) {
+				delete_option( self::getPaymentCompletionClaimKey( $setupIntent->id ) );
+				delete_option( self::getCardSaveEffectsKey( $setupIntent->id ) );
+				delete_option( self::getCardSaveCustomerKey( $setupIntent->id ) );
 			}
 		}
 
 		return $setupIntentResult;
+	}
+
+	/**
+	 * The SetupIntent the card save posted, when it proves the browser confirmed it: the request has its client secret,
+	 * the client-secret request created it for this form, and it set up the posted card.
+	 *
+	 * @param PaymentFormModel $paymentFormModel
+	 * @return \StripeWPFS\Stripe\SetupIntent|null
+	 */
+	private function findSetupIntentOfCardSave( $paymentFormModel ) {
+		$setupIntentId = $paymentFormModel->getStripeSetupIntentId();
+		$clientSecret = $paymentFormModel->getStripePaymentIntentClientSecret();
+		if ( empty( $setupIntentId ) || empty( $clientSecret ) ) {
+			$this->logger->error( __FUNCTION__, sprintf( 'The card save on form %s posted no SetupIntent, refusing it.', $paymentFormModel->getFormName() ) );
+
+			return null;
+		}
+
+		try {
+			$setupIntent = $this->stripe->retrieveSetupIntent( $setupIntentId );
+		} catch ( \Exception $ex ) {
+			$this->logger->error( __FUNCTION__, sprintf( 'SetupIntent %s could not be retrieved, refusing the card save.', $setupIntentId ), $ex );
+
+			return null;
+		}
+
+		if (
+			! self::hasClientSecret( $setupIntent, $clientSecret )
+			|| ! $this->isPaymentIntentBoundToForm( $setupIntent, Utils::getFormType( $paymentFormModel->getForm() ), $paymentFormModel->getForm() )
+			|| ( $setupIntent->payment_method ?? null ) !== $paymentFormModel->getStripePaymentMethodId()
+		) {
+			$this->logger->error( __FUNCTION__, sprintf( 'SetupIntent %1$s does not belong to the card save on form %2$s, refusing it.', $setupIntentId, $paymentFormModel->getFormName() ) );
+
+			return null;
+		}
+
+		return $setupIntent;
+	}
+
+	/**
+	 * @param SetupIntentResult $setupIntentResult
+	 * @return SetupIntentResult
+	 */
+	private function createSavedCardResult( $setupIntentResult ) {
+		return $this->createPaymentIntentResultSuccess(
+			$setupIntentResult,
+			/* translators: Banner title of successful transaction */
+			__( 'Success', 'wp-full-stripe-free' ),
+			/* translators: Banner message of saving card successfully */
+			__( 'Saving Card Successful!', 'wp-full-stripe-free' )
+		);
 	}
 
 	protected function isTaxIdAddedToCustomer( $stripeCustomerId, $taxIdType, $taxId ) {
@@ -940,11 +1163,144 @@ class Customer {
 		return $result;
 	}
 
-	private function createOrRetrieveCustomerByFormModel( $formModel, $options ) {
-		// try and find the customer by email
-		$ctx = $this->createCustomerContext( $formModel );
+	/**
+	 * Whether the payer proved they own the email of this customer: they are logged in to WordPress with it, or signed
+	 * in to the customer portal as this customer. Anyone else may only have typed it (#835).
+	 *
+	 * @param \StripeWPFS\Stripe\Customer|\stdClass $stripeCustomer A customer found by the email.
+	 * @param string|null $email The email typed into the form.
+	 */
+	private function isProvenOwner( $stripeCustomer, ?string $email ): bool {
+		if ( is_user_logged_in() && 0 === strcasecmp( wp_get_current_user()->user_email, (string) $email ) && $this->isStripeCustomerEmail( $stripeCustomer, $email ) ) {
+			return true;
+		}
+
+		return CustomerPortalService::isSignedInAs( $this->db, $stripeCustomer );
+	}
+
+	/**
+	 * Whether the customer was created for the card a SetupIntent is saving, by an earlier try of the same save.
+	 *
+	 * @param \StripeWPFS\Stripe\Customer|\stdClass|null $stripeCustomer
+	 */
+	private static function isCreatedForCardSave( $stripeCustomer, ?string $setupIntentId ): bool {
+		if ( empty( $setupIntentId ) || ! isset( $stripeCustomer->id ) ) {
+			return false;
+		}
+
+		return get_option( self::getCardSaveCustomerKey( $setupIntentId ) ) === $stripeCustomer->id
+			|| hash_equals( self::getCardSaveCustomerDescription( $setupIntentId ), (string) ( $stripeCustomer->description ?? '' ) );
+	}
+
+	/**
+	 * Keeps the customer the card save of a SetupIntent created until the save finishes.
+	 *
+	 * @throws \Exception When it can't be kept: the run stops while the customer's description still names the save.
+	 */
+	private static function keepCardSaveCustomer( string $setupIntentId, string $stripeCustomerId ): void {
+		$key = self::getCardSaveCustomerKey( $setupIntentId );
+		if ( get_option( $key ) !== $stripeCustomerId && ! update_option( $key, $stripeCustomerId, false ) ) {
+			throw new \Exception( sprintf( 'Cannot keep the customer of the card save of SetupIntent %s.', $setupIntentId ) );
+		}
+	}
+
+	/**
+	 * The description a customer created for the card a SetupIntent is saving gets, until the save writes its own.
+	 * It is signed with the site's secret: other code writing customer descriptions, such as a description template
+	 * with a field the payer typed, can't pass a customer for this save's.
+	 */
+	private static function getCardSaveCustomerDescription( string $setupIntentId ): string {
+		return sprintf( 'Saving a card, SetupIntent %s (%s)', $setupIntentId, substr( hash_hmac( 'sha256', 'wpfs-card-save-customer|' . $setupIntentId, wp_salt( 'auth' ) ), 0, 32 ) );
+	}
+
+	/**
+	 * @param mixed $formModel
+	 */
+	private static function isSaveCard( $formModel ): bool {
+		return $formModel instanceof PaymentFormModel && Main::PAYMENT_TYPE_CARD_CAPTURE === $formModel->getForm()->customAmount;
+	}
+
+	/**
+	 * The existing customer the submission is completed with, or null for a new one. A payer who didn't prove they own
+	 * the email gets a new customer where reusing it without their details would charge them otherwise than the form
+	 * showed, or have the merchant charge another person's card (#835):
+	 * - a save card, because the merchant charges the default card of the customer the saved-card row names;
+	 * - Stripe Tax, because Stripe taxes subscriptions and invoices at the customer's address and with its tax IDs,
+	 *   which such a payer may not change.
+	 * The card form's request and the completion choose alike: Stripe can't move a card to another customer once the
+	 * card form's SetupIntent attached it.
+	 *
+	 * @param PaymentFormModel|SubscriptionFormModel|DonationFormModel $formModel
+	 * @return \StripeWPFS\Stripe\Customer|null
+	 * @throws \StripeWPFS\Stripe\Exception\ApiErrorException
+	 */
+	private function findStripeCustomerForSubmission( $formModel, CreateCustomerContext $ctx ) {
 		$stripeCustomer = $this->findStripeCustomerByEmail( $ctx->cardHolderEmail );
+		if ( is_null( $stripeCustomer ) || $this->isProvenOwner( $stripeCustomer, $ctx->cardHolderEmail ) ) {
+			return $stripeCustomer;
+		}
+		if ( self::isSaveCard( $formModel ) ) {
+			return null;
+		}
+		if ( $ctx->isStripeTax && $this->wouldChangeTaxDetails( $stripeCustomer, $ctx ) ) {
+			return null;
+		}
+
+		return $stripeCustomer;
+	}
+
+	/**
+	 * Whether Stripe Tax would tax the customer otherwise than the form did with the submitted address and tax ID: the
+	 * form previews the price at the address the payer typed, the customer's stored shipping address included.
+	 *
+	 * @param \StripeWPFS\Stripe\Customer|\stdClass $stripeCustomer
+	 * @throws \StripeWPFS\Stripe\Exception\ApiErrorException
+	 */
+	private function wouldChangeTaxDetails( $stripeCustomer, CreateCustomerContext $ctx ): bool {
+		$submitted = clone $stripeCustomer;
+		if ( ! is_null( $ctx->billingAddress ) ) {
+			$this->updateCustomerBillingAddress( $submitted, $ctx );
+			$submitted->shipping = null;
+		} elseif ( ! empty( $ctx->taxCountry ) ) {
+			$this->updateCustomerTaxAddress( $submitted, $ctx );
+			$submitted->shipping = null;
+		}
+		if ( ! is_null( $ctx->shippingAddress ) ) {
+			$this->updateCustomerShippingAddress( $submitted, $ctx->shippingName, $ctx->cardHolderPhone, $ctx->shippingAddress );
+		}
+		if ( self::findTaxLocation( $submitted ) !== self::findTaxLocation( $stripeCustomer ) ) {
+			return true;
+		}
+
+		return ! empty( $ctx->taxIdType ) && ! empty( $ctx->taxId ) && ! $this->isTaxIdAddedtoCustomer( $stripeCustomer->id, $ctx->taxIdType, $ctx->taxId );
+	}
+
+	/**
+	 * The address Stripe Tax taxes the customer at: its shipping address, otherwise its address.
+	 *
+	 * @param \StripeWPFS\Stripe\Customer|\stdClass $stripeCustomer
+	 * @return array{line1: string, line2: string, city: string, state: string, postal_code: string, country: string}
+	 */
+	private static function findTaxLocation( $stripeCustomer ): array {
+		$shipping = json_decode( (string) wp_json_encode( $stripeCustomer->shipping ?? null ), true );
+		$address = is_array( $shipping ) && ! empty( $shipping['address'] ) ?
+			$shipping['address'] :
+			json_decode( (string) wp_json_encode( $stripeCustomer->address ?? null ), true );
+
+		$location = [];
+		foreach ( [ 'line1', 'line2', 'city', 'state', 'postal_code', 'country' ] as $key ) {
+			$location[ $key ] = strtolower( trim( (string) ( is_array( $address ) ? ( $address[ $key ] ?? '' ) : '' ) ) );
+		}
+
+		return $location;
+	}
+
+	private function createOrRetrieveCustomerByFormModel( $formModel, $options ) {
+		$ctx = $this->createCustomerContext( $formModel );
+		$stripeCustomer = $this->findStripeCustomerForSubmission( $formModel, $ctx );
 		$newCustomerPaymentMethodId = null;
+		$paymentMethod = null;
+		$cardCustomerId = $options->setUpForCustomerId;
 		$metadata = $options->addMetadata && is_array( $ctx->metadata ) ? $ctx->metadata : [];
 
 		// handle case where we save the payment method
@@ -952,30 +1308,70 @@ class Customer {
 			// get the payment method
 			$paymentMethod = $this->stripe->validatePaymentMethodCVCCheck( $ctx->paymentMethodId );
 			// if we didn't find the customer before but have one via the payment method, use that, unless it has
-			// another email in Stripe
+			// another email in Stripe, or would tax a payer who didn't prove the email otherwise than the form did
 			if ( ! isset( $stripeCustomer ) && isset( $paymentMethod->customer ) ) {
 				$paymentMethodCustomer = $this->stripe->retrieveCustomer( $paymentMethod->customer );
-				if ( $this->isStripeCustomerEmail( $paymentMethodCustomer, $ctx->cardHolderEmail ) ) {
+				if (
+					$this->isStripeCustomerEmail( $paymentMethodCustomer, $ctx->cardHolderEmail )
+					&& (
+						! $ctx->isStripeTax
+						|| $this->isProvenOwner( $paymentMethodCustomer, $ctx->cardHolderEmail )
+						|| ! $this->wouldChangeTaxDetails( $paymentMethodCustomer, $ctx )
+					)
+				) {
 					$stripeCustomer = $paymentMethodCustomer;
 				}
 			}
+			// A card being saved may belong to a customer already: set up for it, or attached to it since, as by a
+			// subscription form the payer posted the card to.
+			$cardCustomer = $paymentMethod->customer ?? null;
+			$cardCustomerId = $options->setUpForCustomerId ?? ( self::isSaveCard( $formModel ) ? ( is_object( $cardCustomer ) ? $cardCustomer->id : $cardCustomer ) : null );
+			if ( ! empty( $cardCustomerId ) && ( ! isset( $stripeCustomer ) || $stripeCustomer->id !== $cardCustomerId ) ) {
+				$this->logger->error( __FUNCTION__, sprintf( 'PaymentMethod %s was set up for another customer, refusing to save it.', $paymentMethod->id ) );
+				throw self::createRefusedRequestException();
+			}
+		}
+		$isProvenOwner = isset( $stripeCustomer ) && $this->isProvenOwner( $stripeCustomer, $ctx->cardHolderEmail );
+		// A card being saved that belongs to an existing customer, by an earlier version or for a payer whose proof has
+		// ended since, is saved only for its owner: the saved-card row would name a customer whose default card is
+		// another (#835). Only a customer an earlier try of this same save created for the card is used again.
+		$isCreatedForThisSave = ! empty( $cardCustomerId ) && self::isCreatedForCardSave( $stripeCustomer, $options->setupIntentId );
+		if ( ! empty( $cardCustomerId ) && ! $isProvenOwner && ! $isCreatedForThisSave ) {
+			$this->logger->error( __FUNCTION__, sprintf( 'PaymentMethod %s was set up for a customer the payer did not prove they own, refusing to save it.', $ctx->paymentMethodId ) );
+			throw self::createRefusedRequestException();
+		}
+		// A retry found by the description keeps the customer before the save replaces the description with its own.
+		if ( $isCreatedForThisSave ) {
+			self::keepCardSaveCustomer( $options->setupIntentId, $stripeCustomer->id );
+		}
+		if ( isset( $paymentMethod ) ) {
 			$newCustomerPaymentMethodId = $options->attachPaymentMethod ? $paymentMethod->id : null;
 			if ( $options->attachPaymentMethod && isset( $stripeCustomer ) ) {
 				$this->logger->debug( __FUNCTION__, "Attaching PaymentMethod to existing Stripe Customer..." );
-				$paymentMethod = $this->stripe->attachPaymentMethodToCustomerIfMissing(
-					$stripeCustomer,
-					$paymentMethod,
-					/* set to default */
-					true
-				);
+				// Only the owner's card becomes the default the customer's other subscriptions and invoices use (#861).
+				$paymentMethod = $this->stripe->attachPaymentMethodToCustomerIfMissing( $stripeCustomer, $paymentMethod, $isProvenOwner );
 			}
 			$formModel->setStripePaymentMethod( $paymentMethod );
 		}
 
-		if ( isset( $stripeCustomer ) ) {
+		if ( $isProvenOwner ) {
 			$this->updateExistingStripeCustomerByContext( $stripeCustomer, $ctx, $options );
+		} elseif ( isset( $stripeCustomer ) ) {
+			$this->logger->debug( __FUNCTION__, 'The payer did not prove they own the email, leaving the Stripe Customer unchanged.' );
 		} else {
-			$stripeCustomer = $this->createStripeCustomerByContext( $ctx, $metadata, $newCustomerPaymentMethodId );
+			// The description names the save from the customer's creation on, until the save writes its own: a run that
+			// stops before keeping the customer still leaves its retry the customer to use.
+			$stripeCustomer = $this->createStripeCustomerByContext(
+				$ctx,
+				$metadata,
+				$newCustomerPaymentMethodId,
+				is_null( $options->setupIntentId ) ? null : self::getCardSaveCustomerDescription( $options->setupIntentId )
+			);
+			// Kept beside the save's claim, not in the customer's metadata: Stripe takes at most 50 keys, which form
+			// metadata may fill.
+			if ( ! is_null( $options->setupIntentId ) ) {
+				self::keepCardSaveCustomer( $options->setupIntentId, $stripeCustomer->id );
+			}
 		}
 
 		// save the customer for later
@@ -986,10 +1382,11 @@ class Customer {
 	 * @param CreateCustomerContext $ctx
 	 * @param array<string, string> $metadata
 	 * @param string|null $paymentMethodId Saved on the new Customer as its default when given.
+	 * @param string|null $description
 	 *
 	 * @return \StripeWPFS\Stripe\Customer
 	 */
-	private function createStripeCustomerByContext( CreateCustomerContext $ctx, array $metadata, ?string $paymentMethodId ) {
+	private function createStripeCustomerByContext( CreateCustomerContext $ctx, array $metadata, ?string $paymentMethodId, ?string $description = null ) {
 		$this->logger->debug( __FUNCTION__, is_null( $paymentMethodId ) ? "Creating Stripe Customer without PaymentMethod..." : "Creating Stripe Customer with PaymentMethod..." );
 
 		$stripeCustomer = $this->stripe->createCustomerWithPaymentMethod(
@@ -1002,7 +1399,8 @@ class Customer {
 			$ctx->billingAddress,
 			$ctx->billingName,
 			$ctx->shippingAddress,
-			$ctx->shippingName
+			$ctx->shippingName,
+			$description
 		);
 
 		// Without address fields, Stripe Tax taxes the customer's invoices at the tax location, as for an existing customer.
@@ -1111,12 +1509,12 @@ class Customer {
 	}
 
 	/**
-	 * @param $paymentIntentResult DonationPaymentIntentResult
-	 * @param $paymentIntent \StripeWPFS\Stripe\PaymentIntent
-	 * @param $title string
-	 * @param $message string
+	 * @template TResult of TransactionResult
+	 * @param TResult $paymentIntentResult
+	 * @param string $title
+	 * @param string $message
 	 *
-	 * @return DonationPaymentIntentResult
+	 * @return TResult
 	 */
 	protected function createPaymentIntentResultSuccess( &$paymentIntentResult, $title, $message ) {
 		$paymentIntentResult->setRequiresAction( false );
@@ -1128,12 +1526,12 @@ class Customer {
 	}
 
 	/**
-	 * @param $paymentIntentResult DonationPaymentIntentResult
-	 * @param $paymentIntent \StripeWPFS\Stripe\PaymentIntent
-	 * @param $title string
-	 * @param $message string
+	 * @template TResult of TransactionResult
+	 * @param TResult $paymentIntentResult
+	 * @param string $title
+	 * @param string $message
 	 *
-	 * @return DonationPaymentIntentResult
+	 * @return TResult
 	 */
 	protected function createPaymentIntentResultFailed( &$paymentIntentResult, $title, $message ) {
 		$paymentIntentResult->setSuccess( false );
@@ -1232,6 +1630,89 @@ class Customer {
 	}
 
 	/**
+	 * Finishes a donation's PaymentIntent in one request at a time, so overlapping requests don't both look the
+	 * customer up or report it (#836). Inline payments and saved cards share the claim. A request that fails leaves it
+	 * to the next one at once; one that dies, after COMPLETION_CLAIM_TIMEOUT.
+	 *
+	 * @param callable(): DonationPaymentIntentResult $complete Finishes the donation, under the claim.
+	 * @return DonationPaymentIntentResult
+	 * @throws \Throwable What finishing the donation threw.
+	 */
+	private function completeDonationOnce( string $paymentIntentId, DonationPaymentIntentResult $paymentIntentResult, callable $complete ): DonationPaymentIntentResult {
+		if ( is_null( $this->claimPaymentCompletion( $paymentIntentId ) ) ) {
+			return $this->createPaymentIntentResultFailed(
+				$paymentIntentResult,
+				/* translators: Banner title of failed transaction */
+				__( 'Failed', 'wp-full-stripe-free' ),
+				/* translators: Banner message of a donation that another request of the same donor is completing */
+				__( 'This donation is already being completed. Reload the page in a moment to see the result.', 'wp-full-stripe-free' )
+			);
+		}
+
+		$abandoned = false;
+		try {
+			return $complete();
+		} catch ( \Throwable $ex ) {
+			$abandoned = true;
+			$this->abandonPaymentCompletion( $paymentIntentId );
+			throw $ex;
+		} finally {
+			if ( ! $abandoned ) {
+				delete_option( self::getPaymentCompletionClaimKey( $paymentIntentId ) );
+			}
+		}
+	}
+
+	/**
+	 * The donation of a PaymentIntent once a request reported it. One recorded but not reported yet, such as one the
+	 * webhook recorded, goes on to be reported.
+	 *
+	 * @return \stdClass|null The donation's row, or null for none reported.
+	 */
+	private function findReportedDonation( string $paymentIntentId ) {
+		$donation = $this->db->getDonationByPaymentIntentId( $paymentIntentId );
+
+		return ! is_null( $donation ) && 1 === (int) $donation->afterChargeActionFired ? $donation : null;
+	}
+
+	/**
+	 * Answers a request that finishes a donation reported already, before the customer is looked up (#836): the
+	 * donation's email gets success, any other email is refused.
+	 *
+	 * @param \stdClass $donation The donation's row, reported already.
+	 * @param bool $invoiced Whether its invoice, if it gets one, is paid already. A one-time donation on a form that
+	 *        generates invoices, whose PaymentIntent names no invoice yet, goes on for its own email so that one is (#840).
+	 * @return DonationPaymentIntentResult|null The answer, or null for a request that goes on to pay the invoice.
+	 */
+	private function answerReportedDonation( DonationFormModel $donationFormModel, DonationPaymentIntentResult $paymentIntentResult, \stdClass $donation, bool $invoiced ): ?DonationPaymentIntentResult {
+		$paymentIntentId = (string) $donation->stripePaymentIntentID;
+		if ( 0 !== strcasecmp( (string) $donation->email, (string) $donationFormModel->getCardHolderEmail() ) ) {
+			$this->logger->error( __FUNCTION__, sprintf( 'PaymentIntent %s paid a donation of another email, refusing the request.', $paymentIntentId ) );
+
+			return $this->createPaymentIntentResultFailed(
+				$paymentIntentResult,
+				/* translators: Banner title of failed transaction */
+				__( 'Failed', 'wp-full-stripe-free' ),
+				__( 'Invalid request', 'wp-full-stripe-free' )
+			);
+		}
+
+		if ( ! $invoiced ) {
+			return null;
+		}
+
+		$this->logger->debug( __FUNCTION__, sprintf( 'The donation of PaymentIntent %s was reported already.', $paymentIntentId ) );
+
+		return $this->createPaymentIntentResultSuccess(
+			$paymentIntentResult,
+			/* translators: Banner title of successful transaction */
+			__( 'Success', 'wp-full-stripe-free' ),
+			/* translators: Banner message of successful payment */
+			__( 'Donation Successful!', 'wp-full-stripe-free' )
+		);
+	}
+
+	/**
 	 * @param DonationFormModel $donationFormModel
 	 */
 	protected function fireBeforeInlineDonationAction( $donationFormModel, $transactionData ) {
@@ -1260,6 +1741,8 @@ class Customer {
 		if ( ! $this->db->claimDonationAfterChargeAction( $paymentIntent->id ) ) {
 			return;
 		}
+		// A completion sent again is answered only for the email the donation was reported to.
+		$this->db->fillMissingDonationEmail( $paymentIntent->id, (string) $donationFormModel->getCardHolderEmail() );
 
 		$replacer = new DonationMacroReplacer( $donationFormModel->getForm(), $transactionData, $this->loggerService );
 
@@ -1338,19 +1821,48 @@ class Customer {
 
 		$paymentIntentResult = new DonationPaymentIntentResult();
 		$paymentIntentResult->setNonce( $donationFormModel->getNonce() );
+		if ( ! $donationFormModel->getStripePaymentIntentId() ) {
+			return $this->chargeRecurringDonation( $donationFormModel, $paymentIntentResult, null );
+		}
 
 		// Refuse a PaymentIntent of another donation before the customer is touched or integrations are told.
 		// Sent after 3D Secure, it finishes the subscription the first request created (#738).
-		$submittedSubscription = null;
-		if ( $donationFormModel->getStripePaymentIntentId() ) {
-			$submittedSubscription = $this->findSubmittedRecurringDonationSubscription( $donationFormModel );
-			if ( is_null( $submittedSubscription ) ) {
-				return $this->createPaymentIntentResultFailed(
-					$paymentIntentResult,
-					/* translators: Banner title of failed transaction */
-					__( 'Failed', 'wp-full-stripe-free' ),
-					__( 'Invalid request', 'wp-full-stripe-free' )
-				);
+		$submittedSubscription = $this->findSubmittedRecurringDonationSubscription( $donationFormModel );
+		if ( is_null( $submittedSubscription ) ) {
+			return $this->createPaymentIntentResultFailed(
+				$paymentIntentResult,
+				/* translators: Banner title of failed transaction */
+				__( 'Failed', 'wp-full-stripe-free' ),
+				__( 'Invalid request', 'wp-full-stripe-free' )
+			);
+		}
+
+		return $this->completeDonationOnce(
+			$donationFormModel->getStripePaymentIntent()->id,
+			$paymentIntentResult,
+			function () use ( $donationFormModel, $paymentIntentResult, $submittedSubscription ): DonationPaymentIntentResult {
+				return $this->chargeRecurringDonation( $donationFormModel, $paymentIntentResult, $submittedSubscription );
+			}
+		);
+	}
+
+	/**
+	 * Subscribes the donor to a recurring donation and charges its first invoice, or finishes the one whose first
+	 * invoice the request posted.
+	 *
+	 * @param InlineDonationFormModel $donationFormModel
+	 * @param DonationPaymentIntentResult $paymentIntentResult
+	 * @param \StripeWPFS\Stripe\Subscription|null $submittedSubscription The subscription whose first invoice's PaymentIntent
+	 *        the request posted with its client secret, or null for none.
+	 * @return DonationPaymentIntentResult
+	 * @throws \Exception
+	 */
+	private function chargeRecurringDonation( $donationFormModel, DonationPaymentIntentResult $paymentIntentResult, $submittedSubscription ): DonationPaymentIntentResult {
+		if ( ! is_null( $submittedSubscription ) ) {
+			$reportedDonation = $this->findReportedDonation( $donationFormModel->getStripePaymentIntent()->id );
+			if ( ! is_null( $reportedDonation ) ) {
+				// A recurring donation's invoice is its subscription's.
+				return $this->answerReportedDonation( $donationFormModel, $paymentIntentResult, $reportedDonation, true );
 			}
 			$this->restoreSavedDonationCustomFields(
 				$donationFormModel,
@@ -1359,6 +1871,10 @@ class Customer {
 			);
 		}
 
+		// Known limitation: the posted card is attached without checking that a SetupIntent set it up, unlike a save
+		// card (#843). The customer is found by the posted email, so the card can become the default card of another
+		// person's Stripe customer, whose later invoices may then charge it (#861). The first invoice still
+		// authenticates it.
 		$createCustomerOptions = new CreateCustomerOptions();
 		$createCustomerOptions->addMetadata = false;
 		$createCustomerOptions->attachPaymentMethod = true;
@@ -1751,10 +2267,11 @@ class Customer {
 	 *
 	 * @param \StripeWPFS\Stripe\PaymentIntent|object $paymentIntent
 	 * @param array<string,mixed> $metadata
-	 * @param string[] $keys
+	 * @param string[] $keys The numeric values signed.
+	 * @param string[] $contextKeys More values signed with them, of any kind.
 	 * @return bool
 	 */
-	private function isSignedChargeBasis( $paymentIntent, array $metadata, array $keys ) {
+	private function isSignedChargeBasis( $paymentIntent, array $metadata, array $keys, array $contextKeys = [] ) {
 		foreach ( $keys as $key ) {
 			if ( ! isset( $metadata[ $key ] ) || ! is_numeric( $metadata[ $key ] ) ) {
 				return false;
@@ -1764,7 +2281,7 @@ class Customer {
 			return false;
 		}
 
-		return hash_equals( $this->signChargeBasis( $paymentIntent->id, $metadata, $keys ), (string) $metadata[ self::METADATA_KEY_CHARGE_SIGNATURE ] );
+		return hash_equals( $this->signChargeBasis( $paymentIntent->id, $metadata, array_merge( $keys, $contextKeys ) ), (string) $metadata[ self::METADATA_KEY_CHARGE_SIGNATURE ] );
 	}
 
 	/**
@@ -1830,18 +2347,7 @@ class Customer {
 	 * @return array<string, mixed>
 	 */
 	private function getPaymentIntentMetadataArray( $paymentIntent ) {
-		if ( ! isset( $paymentIntent->metadata ) || empty( $paymentIntent->metadata ) ) {
-			return [];
-		}
-		if ( is_array( $paymentIntent->metadata ) ) {
-			return $paymentIntent->metadata;
-		}
-
-		// Guard against json_decode returning null on unexpected metadata shapes/encoding issues,
-		// which would otherwise make a later $metadata[...] write fatal.
-		$decoded = json_decode( json_encode( $paymentIntent->metadata ), true );
-
-		return is_array( $decoded ) ? $decoded : [];
+		return Utils::getMetadataArray( $paymentIntent );
 	}
 
 	/**
@@ -2175,10 +2681,19 @@ class Customer {
 	private function refuseRedirectConfirmation( string $reason, ?string $message = null ) {
 		$this->logger->error( __FUNCTION__, $reason );
 
+		throw self::createRefusedRequestException( $message );
+	}
+
+	/**
+	 * @param string|null $message What the customer is told, "Invalid request" when null.
+	 * @return UserFriendlyException
+	 */
+	private static function createRefusedRequestException( ?string $message = null ): UserFriendlyException {
 		$ex = new UserFriendlyException( is_null( $message ) ? __( 'Invalid request', 'wp-full-stripe-free' ) : $message );
 		/* translators: Banner title of failed transaction */
 		$ex->setTitle( __( 'Failed', 'wp-full-stripe-free' ) );
-		throw $ex;
+
+		return $ex;
 	}
 
 	/**
@@ -2201,6 +2716,11 @@ class Customer {
 	/**
 	 * Whether the request completes a payment its draft approved and Stripe charged: the PaymentIntent has a draft, and
 	 * the request proves it is the payer's with its client secret.
+	 *
+	 * Runs without a captcha by design (#834): a payment Stripe charged is recorded even when the captcha's nonce
+	 * expired since, as on the return from Stripe's redirect, which makes the same lookup and posts no captcha. The
+	 * PaymentIntent is retrieved before its client secret is compared, so a resend of a drafted payment's ID costs a
+	 * Stripe call.
 	 *
 	 * @param PaymentFormModel $paymentFormModel
 	 * @return bool
@@ -2307,54 +2827,58 @@ class Customer {
 		$createInvoiceOptions->autoAdvance = false;
 		$createInvoiceOptions->taxRateIds = Pricing::extractTaxRateIdsStatic( $this->getApplicableTaxRates( $paymentFormModel ) );
 
-		// A retry finishing a completion that failed later reuses the invoice: Stripe keeps idempotency keys for a day
-		// only.
-		$metadata = $this->getPaymentIntentMetadataArray( $paymentIntent );
-		$stampedInvoiceId = empty( $metadata[ self::METADATA_KEY_INVOICE_ID ] ) ? null : (string) $metadata[ self::METADATA_KEY_INVOICE_ID ];
-		try {
-			$paidStripeInvoice = is_null( $stampedInvoiceId ) ?
-				$this->createPaidInvoiceForPaymentIntent( $invoiceContext, $createInvoiceOptions, $paymentIntent->id ) :
-				$this->stripe->retrieveInvoice( $stampedInvoiceId );
-		} catch ( \Exception $ex ) {
-			$this->logger->error( __FUNCTION__, sprintf( 'Cannot create the invoice of PaymentIntent %s.', $paymentIntent->id ), $ex );
+		$this->invoiceChargedPaymentIntent( $invoiceContext, $createInvoiceOptions, $paymentIntent, $this->getPaymentIntentMetadataArray( $paymentIntent ), $transactionData );
+	}
 
+	/**
+	 * Creates the paid invoice of a charged one-time donation, on a form that generates invoices: the donation as its
+	 * save request set it, and the rest of what the PaymentIntent charged as its recovery fee. Only a donation Stripe
+	 * charged gets one: an invoice marked paid for a PaymentIntent not paid, or only authorized, would record money
+	 * that never arrived (#840). Stripe charged the donation, so a failure is logged and leaves it recorded.
+	 *
+	 * @param InlineDonationFormModel $donationFormModel
+	 * @param DonationTransactionData $transactionData Takes the invoice's id, number and PDF.
+	 * @param \StripeWPFS\Stripe\PaymentIntent|object $paymentIntent
+	 * @param array<string,mixed> $metadata The PaymentIntent's metadata as Stripe returned it, before this request
+	 *        replaced it on the object.
+	 * @return void
+	 */
+	private function createInvoiceOfOnetimeDonation( InlineDonationFormModel $donationFormModel, DonationTransactionData $transactionData, $paymentIntent, array $metadata ): void {
+		if ( 1 !== (int) $donationFormModel->getForm()->generateInvoice || \StripeWPFS\Stripe\PaymentIntent::STATUS_SUCCEEDED !== $paymentIntent->status ) {
 			return;
 		}
 
-		if ( isset( $paidStripeInvoice->total ) && (int) $paidStripeInvoice->total !== (int) $paymentIntent->amount ) {
-			$this->logger->error(
-				__FUNCTION__,
-				sprintf( 'Invoice %1$s of PaymentIntent %2$s totals %3$d, but Stripe charged %4$d.', $paidStripeInvoice->id, $paymentIntent->id, (int) $paidStripeInvoice->total, (int) $paymentIntent->amount )
-			);
+		$invoiceContext = $this->createOneTimeInvoiceContext( $donationFormModel );
+		$invoiceContext->currency = $paymentIntent->currency;
+		$invoiceContext->recoveryFee = max( 0, (int) $paymentIntent->amount - (int) $invoiceContext->amount );
+
+		$createInvoiceOptions = new CreateOneTimeInvoiceOptions();
+		// Marked paid below. Advanced automatically, Stripe would finalize it later and try to collect it if that failed.
+		$createInvoiceOptions->autoAdvance = false;
+
+		$this->invoiceChargedPaymentIntent( $invoiceContext, $createInvoiceOptions, $paymentIntent, $metadata, $transactionData );
+	}
+
+	/**
+	 * Puts the paid invoice of a charged PaymentIntent on its transaction data, the one named on the PaymentIntent or a
+	 * new one. A failure is logged and leaves the transaction without an invoice.
+	 *
+	 * @param CreateOneTimeInvoiceContext $invoiceContext
+	 * @param CreateOneTimeInvoiceOptions $createInvoiceOptions
+	 * @param \StripeWPFS\Stripe\PaymentIntent|object $paymentIntent
+	 * @param array<string,mixed> $metadata The PaymentIntent's metadata as Stripe returned it.
+	 * @param OneTimePaymentTransactionData|DonationTransactionData $transactionData Takes the invoice's id, number and PDF.
+	 * @return void
+	 */
+	private function invoiceChargedPaymentIntent( $invoiceContext, $createInvoiceOptions, $paymentIntent, array $metadata, $transactionData ): void {
+		$paidStripeInvoice = ( new PaymentIntentInvoice( $this->stripe, $this->logger ) )->findOrCreate( $invoiceContext, $createInvoiceOptions, $paymentIntent, $metadata );
+		if ( is_null( $paidStripeInvoice ) ) {
+			return;
 		}
 
 		$transactionData->setStripeInvoiceId( $paidStripeInvoice->id );
 		$transactionData->setInvoiceUrl( $paidStripeInvoice->invoice_pdf );
 		$transactionData->setInvoiceNumber( $paidStripeInvoice->number );
-
-		if ( is_null( $stampedInvoiceId ) ) {
-			try {
-				$this->stampInvoiceOnPaymentIntent( $paymentIntent, $paidStripeInvoice->id );
-			} catch ( \Exception $ex ) {
-				$this->logger->error( __FUNCTION__, sprintf( 'Cannot name invoice %1$s on PaymentIntent %2$s.', $paidStripeInvoice->id, $paymentIntent->id ), $ex );
-			}
-		}
-	}
-
-	/**
-	 * Names the invoice of an inline payment on its PaymentIntent, writing only that key: Stripe merges metadata.
-	 *
-	 * @param \StripeWPFS\Stripe\PaymentIntent|object $paymentIntent
-	 * @param string $invoiceId
-	 * @return void
-	 */
-	private function stampInvoiceOnPaymentIntent( $paymentIntent, string $invoiceId ): void {
-		$paymentIntentUpdate = new \stdClass();
-		$paymentIntentUpdate->id = $paymentIntent->id;
-		$paymentIntentUpdate->description = isset( $paymentIntent->description ) ? $paymentIntent->description : null;
-		$paymentIntentUpdate->metadata = [ self::METADATA_KEY_INVOICE_ID => $invoiceId ];
-
-		$this->stripe->updatePaymentIntent( $paymentIntentUpdate );
 	}
 
 	/**
@@ -2406,17 +2930,28 @@ class Customer {
 	private function createCompletedPaymentResult( $paymentIntentResult, string $paymentIntentId ) {
 		$this->logger->debug( __FUNCTION__, sprintf( 'PaymentIntent %s was completed already.', $paymentIntentId ) );
 
-		$paymentIntentResult->setSuccess( true );
-		$paymentIntentResult->setMessageTitle(
+		return $this->setCompletedResult( $paymentIntentResult );
+	}
+
+	/**
+	 * Sets the success banner of a payment a request finds finished already.
+	 *
+	 * @template TResult of TransactionResult
+	 * @param TResult $result
+	 * @return TResult
+	 */
+	private function setCompletedResult( TransactionResult $result ) {
+		$result->setSuccess( true );
+		$result->setMessageTitle(
 			/* translators: Banner title of successful transaction */
 			__( 'Success', 'wp-full-stripe-free' )
 		);
-		$paymentIntentResult->setMessage(
+		$result->setMessage(
 			/* translators: Banner message of successful payment */
 			__( 'Payment Successful!', 'wp-full-stripe-free' )
 		);
 
-		return $paymentIntentResult;
+		return $result;
 	}
 
 	/**
@@ -2589,7 +3124,11 @@ class Customer {
 				);
 			}
 			// The draft was priced with its coupon, and Stripe charged that price; one posted since was never applied.
-			if ( (string) $paymentFormModel->getCouponCode() !== (string) $draftPayment->coupon ) {
+			// Binding looked no coupon up for a request whose captcha failed, such as one whose nonce expired since.
+			if (
+				(string) $paymentFormModel->getCouponCode() !== (string) $draftPayment->coupon
+				|| ( ! empty( $draftPayment->coupon ) && is_null( $paymentFormModel->getStripeCoupon() ) )
+			) {
 				$paymentFormModel->restoreCouponCode( $draftPayment->coupon );
 			}
 			if ( empty( $draftPayment->priceId ) ) {
@@ -2849,6 +3388,7 @@ class Customer {
 		try {
 
 			$subscriptionFormModel = new InlineSubscriptionFormModel( $this->loggerService );
+			$subscriptionFormModel->setCheckCaptchaFirst( true );
 			$bindingResult = $subscriptionFormModel->bind();
 
 			if ( $bindingResult->hasErrors() ) {
@@ -3099,12 +3639,38 @@ class Customer {
 				return $this->refuseSubscriptionConfirmation( $subscriptionResult, $this->describeUnknownSubscriber( $stripePaymentIntent->id, $subscriptionFormModel ) );
 			}
 		}
-		if ( ! empty( $subscriptionFormModel->getStripeSetupIntentId() ) ) {
-			// No client secret comes with the SetupIntent, so the recorded subscriber is all that ties it to the form.
-			$wpfsSubscriber = $this->db->findSubscriberBySetupIntentId( $subscriptionFormModel->getStripeSetupIntentId() );
+		$setupIntentId = $subscriptionFormModel->getStripeSetupIntentId();
+		if ( ! empty( $setupIntentId ) ) {
+			// The SetupIntent comes with its client secret, which only the browser it was handed to knows (#836); the
+			// recorded subscriber ties it to the form.
+			$stripeSetupIntent = $this->getClientSecretVerifiedIntent( $setupIntentId, $subscriptionFormModel->getStripePaymentIntentClientSecret(), [ $this->stripe, 'retrieveSetupIntent' ] );
+			if ( is_null( $stripeSetupIntent ) ) {
+				return $this->refuseSubscriptionConfirmation(
+					$subscriptionResult,
+					sprintf( 'SetupIntent %1$s is not the one whose client secret was posted on form %2$s, refusing the subscription.', $setupIntentId, $subscriptionFormModel->getFormName() )
+				);
+			}
+
+			$wpfsSubscriber = $this->db->findSubscriberBySetupIntentId( $setupIntentId );
 			$stripeSubscription = $this->retrieveSubscriptionOfSubmittedPlan( $wpfsSubscriber, $subscriptionFormModel );
 			if ( is_null( $stripeSubscription ) ) {
 				return $this->refuseSubscriptionConfirmation( $subscriptionResult, $this->describeUnknownSubscriber( $subscriptionFormModel->getStripeSetupIntentId(), $subscriptionFormModel ) );
+			}
+		}
+		if ( ! is_null( $wpfsSubscriber ) ) {
+			// The subscription is reported to the email it was created for, once: a request resent with another email,
+			// or after it was reported, tells nobody (#836). The name and URL parameters are reported as posted: only the
+			// payer's browser holds the intent's client secret, and the payer could post any of them in the first request.
+			if ( 0 !== strcasecmp( (string) $wpfsSubscriber->email, (string) $subscriptionFormModel->getCardHolderEmail() ) ) {
+				return $this->refuseSubscriptionConfirmation(
+					$subscriptionResult,
+					sprintf( 'Subscription %s was created for another email, refusing the request.', $wpfsSubscriber->stripeSubscriptionID )
+				);
+			}
+			// The request that reports a subscription has already moved it out of incomplete. One reported and still
+			// incomplete was waiting on 3D Secure when the site updated: it is finished, and its claim fails.
+			if ( 1 === (int) $wpfsSubscriber->afterChargeActionFired && Main::SUBSCRIBER_STATUS_INCOMPLETE !== $wpfsSubscriber->status ) {
+				return $this->createReportedSubscriptionResult( $subscriptionResult, $wpfsSubscriber->stripeSubscriptionID );
 			}
 		}
 		// The first request saved the custom fields the form checked, also those of a field removed since.
@@ -3112,9 +3678,16 @@ class Customer {
 			$subscriptionFormModel->restoreCustomFields( $wpfsSubscriber->customFields );
 		}
 
-		$createCustomerOptions = new CreateCustomerOptions();
-		$createCustomerOptions->addMetadata = false;
-		$this->createOrRetrieveCustomerByFormModel( $subscriptionFormModel, $createCustomerOptions );
+		// A request finishing the subscription keeps the customer the first one chose and its card (#836).
+		if ( is_null( $wpfsSubscriber ) ) {
+			// Known limitation: the posted card is attached without checking that a SetupIntent set it up, unlike a save
+			// card (#843). The customer is found by the posted email, so the card can become the default card of another
+			// person's Stripe customer, whose later invoices may then charge it (#861). The first invoice still
+			// authenticates it; a trial's card is first charged at renewal.
+			$createCustomerOptions = new CreateCustomerOptions();
+			$createCustomerOptions->addMetadata = false;
+			$this->createOrRetrieveCustomerByFormModel( $subscriptionFormModel, $createCustomerOptions );
+		}
 
 		$transactionData = TransactionDataService::createSubscriptionDataByModel( $subscriptionFormModel );
 
@@ -3174,6 +3747,7 @@ class Customer {
 			}
 
 			// tnagy insert subscriber
+			$firstInvoiceCounts = InvoiceEventProcessor::countsOfFirstInvoice( is_object( $stripeSubscription->latest_invoice ?? null ) ? $stripeSubscription->latest_invoice : null );
 			$stripePaymentIntent = $subscriptionFormModel->getStripePaymentIntent();
 			if ( isset( $stripePaymentIntent ) ) {
 				// Its report from Stripe's latest charge, so that a refund recorded meanwhile is kept.
@@ -3181,14 +3755,15 @@ class Customer {
 					$this->db,
 					$this->stripe,
 					$stripePaymentIntent->id,
-					function ( $latestCharge ) use ( $subscriptionFormModel, $transactionData, $stripePaymentIntent ) {
-						$this->db->insertSubscriber( $subscriptionFormModel, $transactionData, $latestCharge ?? LatestCharge::expandedOf( $stripePaymentIntent ) );
+					function ( $latestCharge ) use ( $subscriptionFormModel, $transactionData, $stripePaymentIntent, $firstInvoiceCounts ) {
+						$this->db->insertSubscriber( $subscriptionFormModel, $transactionData, $latestCharge ?? LatestCharge::expandedOf( $stripePaymentIntent ), $firstInvoiceCounts );
 					},
 					false
 				);
 			} else {
-				$this->db->insertSubscriber( $subscriptionFormModel, $transactionData );
+				$this->db->insertSubscriber( $subscriptionFormModel, $transactionData, null, $firstInvoiceCounts );
 			}
+			InvoiceEventProcessor::scheduleEndIfSavedAtLimit( $this->stripe, $stripeCustomer->id, $stripeSubscription, $subscriptionFormModel->getCancellationCount(), $firstInvoiceCounts, $this->logger );
 			// Checked now: with 3D Secure, the request that finishes the subscription may never come.
 			FeeSync::checkRecordedFee( $stripeSubscription );
 
@@ -3207,12 +3782,9 @@ class Customer {
 				$stripeCustomer = $this->stripe->retrieveCustomer( $stripePaymentIntent->customer );
 				$subscriptionFormModel->setStripeCustomer( $stripeCustomer );
 			}
-			if ( ! empty( $subscriptionFormModel->getStripeSetupIntentId() ) ) {
-				$stripeSetupIntent = $this->stripe->retrieveSetupIntent( $subscriptionFormModel->getStripeSetupIntentId() );
-				if ( isset( $stripeSetupIntent ) ) {
-					$stripeCustomer = $this->stripe->retrieveCustomer( $stripeSetupIntent->customer );
-					$subscriptionFormModel->setStripeCustomer( $stripeCustomer );
-				}
+			if ( isset( $stripeSetupIntent ) ) {
+				$stripeCustomer = $this->stripe->retrieveCustomer( $stripeSetupIntent->customer );
+				$subscriptionFormModel->setStripeCustomer( $stripeCustomer );
 			}
 			// tnagy update transaction id
 			$subscriptionFormModel->setTransactionId( $stripeSubscription->id );
@@ -3242,15 +3814,29 @@ class Customer {
 
 		$this->handleIntent( $subscriptionResult, $stripeSubscription, $stripePaymentIntent, $stripeSetupIntent );
 		$this->handleRedirect( $subscriptionFormModel, $transactionData, $subscriptionResult );
-		if ( $subscriptionResult->isSuccess() ) {
-			$this->fireAfterInlineSubscriptionAction( $subscriptionFormModel, $transactionData, $stripeSubscription );
-
-			if ( Mailer::canSendSubscriptionPluginReceipt( $subscriptionFormModel->getForm() ) ) {
-				$this->mailer->sendSubscriptionStartedEmailReceipt( $subscriptionFormModel->getForm(), $transactionData );
+		// Whichever request finishes the subscription first reports it; a concurrent one tells nobody (#836). At most once,
+		// as a donation is: a request that dies between the claim and the reports leaves the subscription unreported.
+		if ( $subscriptionResult->isSuccess() && $this->db->claimSubscriptionAfterChargeAction( $stripeSubscription->id ) ) {
+			try {
+				$this->fireAfterInlineSubscriptionAction( $subscriptionFormModel, $transactionData, $stripeSubscription );
+			} finally {
+				// A failing listener keeps the claim, so a retry doesn't run the listeners again; the receipt goes out now.
+				if ( Mailer::canSendSubscriptionPluginReceipt( $subscriptionFormModel->getForm() ) ) {
+					$this->mailer->sendSubscriptionStartedEmailReceipt( $subscriptionFormModel->getForm(), $transactionData );
+				}
 			}
 		}
 
 		return $subscriptionResult;
+	}
+
+	/**
+	 * Answers a request for a subscription reported already, such as a retry, without finishing or reporting it again.
+	 */
+	private function createReportedSubscriptionResult( SubscriptionResult $subscriptionResult, string $stripeSubscriptionId ): SubscriptionResult {
+		$this->logger->debug( __FUNCTION__, sprintf( 'Subscription %s was reported already.', $stripeSubscriptionId ) );
+
+		return $this->setCompletedResult( $subscriptionResult );
 	}
 
 	/**
@@ -3547,6 +4133,7 @@ class Customer {
 	function fullstripe_checkout_payment_charge() {
 		try {
 			$paymentFormModel = new CheckoutPaymentFormModel( $this->loggerService );
+			$paymentFormModel->setCheckCaptchaFirst( true );
 			$bindingResult = $paymentFormModel->bind();
 			if ( ! $bindingResult->hasErrors() ) {
 				$this->refuseArchivedCheckoutPrice( $paymentFormModel, $bindingResult );
@@ -3730,6 +4317,7 @@ class Customer {
 	function fullstripe_checkout_subscription_charge() {
 		try {
 			$subscriptionFormModel = new CheckoutSubscriptionFormModel( $this->loggerService );
+			$subscriptionFormModel->setCheckCaptchaFirst( true );
 			$bindingResult = $subscriptionFormModel->bind();
 
 			if ( $bindingResult->hasErrors() ) {
@@ -3795,6 +4383,7 @@ class Customer {
 	function fullstripe_save_draft_transaction() {
 		try {
 			$paymentFormModel = new InlinePaymentFormModel( $this->loggerService );
+			$paymentFormModel->setCheckCaptchaFirst( true );
 			$bindingResult = $paymentFormModel->bind();
 
 			if ( $bindingResult->hasErrors() ) {
@@ -3957,7 +4546,7 @@ class Customer {
 			$this->stripe->updatePaymentIntent( $paymentIntent, true );
 		}
 
-		$this->db->insertOrUpdatePayment( $paymentFormModel, $transactionData, $latest_charge );
+		$this->db->insertOrUpdatePayment( $paymentFormModel, $transactionData, $latest_charge, true );
 		// just return if everything is fine
 		return [
 			'success' => true
@@ -3967,6 +4556,8 @@ class Customer {
 	function fullstripe_confirm_redirect() {
 		try {
 			$paymentFormModel = new InlinePaymentFormModel( $this->loggerService );
+			// The draft's coupon replaces the posted one below, once the PaymentIntent is verified.
+			$paymentFormModel->skipStripeLookups();
 			$bindingResult = $this->bindChargedPayment( $paymentFormModel );
 
 			if ( $bindingResult->hasErrors() ) {
@@ -4028,6 +4619,8 @@ class Customer {
 				$paymentFormModel->setBusinessName( $draft_payment->businessName );
 				$paymentFormModel->setTaxIdType( $draft_payment->taxIdType );
 				$paymentFormModel->setTaxId( $draft_payment->taxId );
+				// A draft saved before #838, or before the form stopped collecting tax IDs, can hold one.
+				$paymentFormModel->dropUncollectedTaxId();
 
 				$result = $this->processPaymentIntentCharge( $paymentFormModel, (int) $draft_payment->amount );
 				$return = $result->getAsArray();
@@ -4128,15 +4721,21 @@ class Customer {
 	 *
 	 * @param array<string,mixed> $source The posted pricing fields.
 	 * @param \stdClass $pricingData Takes the country, state, zip, city, line1, line2, taxIdType and taxId.
+	 * @param object $form The form priced. One that doesn't collect tax IDs prices none, also one posted by hand (#838).
 	 * @return void
 	 */
-	private function readPricingTaxDetails( array $source, $pricingData ): void {
+	private function readPricingTaxDetails( array $source, $pricingData, $form ): void {
+		$isTaxIdCollected = Utils::collectsCustomerTaxId( $form );
 		foreach ( [ 'country', 'state', 'zip', 'city', 'line1', 'line2', 'taxIdType', 'taxId' ] as $field ) {
-			$pricingData->$field = $this->readSanitizedPostValue( $source, $field );
+			$isTaxId = in_array( $field, [ 'taxIdType', 'taxId' ], true );
+			$pricingData->$field = $isTaxId && ! $isTaxIdCollected ? null : $this->readSanitizedPostValue( $source, $field );
 		}
 	}
 
 	/**
+	 * Looks the coupon up in Stripe with only the page's nonce, by design: a visitor checks a coupon before solving the
+	 * captcha (#834).
+	 *
 	 * @throws \Exception
 	 */
 	function fullstripe_check_coupon() {
@@ -4149,13 +4748,27 @@ class Customer {
 		$formType = $this->readSanitizedPostValue( $taxData, 'formType' );
 		$formId = $this->readSanitizedPostValue( $taxData, 'formId' );
 		$form = Main::getInstance()->getFormByTypeAndName( $formType, $formId );
+		if ( empty( $form ) ) {
+			$this->logger->error( __FUNCTION__, sprintf( 'Unknown form %1$s/%2$s', $formType, $formId ) );
+			wp_send_json_error( [ 'message' => __( 'Invalid request', 'wp-full-stripe-free' ) ], 403 );
+		}
 		$formHash = Utils::generateFormHash( $formType, Utils::getFormId( $form ), $form->name );
 		$bindingResult = new BindingResult( $formHash );
 
 		$fieldName = FormView::FIELD_COUPON;
 		$fieldId = Utils::generateFormElementId( $fieldName, $formHash );
 
-		if ( empty( $couponCode ) ) {
+		if ( ! Utils::hasCouponField( $form ) ) {
+			// Only a request made by hand checks a coupon on a form without the coupon field (#838).
+			$bindingResult->addFieldError(
+				$fieldName,
+				$fieldId,
+				/* translators: Banner message of a coupon that cannot be applied to the products of the form */
+				__( 'This coupon cannot be applied to these products', 'wp-full-stripe-free' )
+			);
+
+			$return = Utils::generateReturnValueFromBindings( $bindingResult );
+		} elseif ( empty( $couponCode ) ) {
 			$bindingResult->addFieldError(
 				$fieldName,
 				$fieldId,
@@ -4207,7 +4820,7 @@ class Customer {
 					$pricingData = new \StdClass;
 					$pricingData->formType = $formType;
 					$pricingData->formId = $formId;
-					$this->readPricingTaxDetails( $taxData, $pricingData );
+					$this->readPricingTaxDetails( $taxData, $pricingData, $form );
 					$pricingData->stripePaymentIntentId = $this->readSanitizedPostValue( $taxData, 'stripePaymentIntentId' );
 					$stripeClientSecret = $this->readSanitizedPostValue( $taxData, 'stripeClientSecret' );
 
@@ -4304,9 +4917,7 @@ class Customer {
 			}
 		}
 
-		header( "Content-Type: application/json" );
-		echo json_encode( $return );
-		exit;
+		wp_send_json( $return );
 	}
 
 	/**
@@ -4417,22 +5028,45 @@ class Customer {
 	 * @return \StripeWPFS\Stripe\PaymentIntent|null The verified PaymentIntent, or null if verification fails.
 	 */
 	private function getClientSecretVerifiedPaymentIntent( $paymentIntentId, $clientSecret ) {
-		if ( empty( $paymentIntentId ) || empty( $clientSecret ) ) {
+		return $this->getClientSecretVerifiedIntent( $paymentIntentId, $clientSecret, [ $this->stripe, 'retrievePaymentIntent' ] );
+	}
+
+	/**
+	 * Retrieve a PaymentIntent or SetupIntent and verify only that the client knows its client_secret.
+	 *
+	 * @param string|null $intentId The client-supplied intent id.
+	 * @param string|null $clientSecret The client-supplied client_secret for that intent.
+	 * @param callable(string): (\StripeWPFS\Stripe\PaymentIntent|\StripeWPFS\Stripe\SetupIntent) $retrieve Retrieves the intent from Stripe.
+	 * @return \StripeWPFS\Stripe\PaymentIntent|\StripeWPFS\Stripe\SetupIntent|null The verified intent, or null if verification fails.
+	 */
+	private function getClientSecretVerifiedIntent( $intentId, $clientSecret, callable $retrieve ) {
+		if ( empty( $intentId ) || empty( $clientSecret ) ) {
 			return null;
 		}
 
 		try {
-			$paymentIntent = $this->stripe->retrievePaymentIntent( $paymentIntentId );
+			$intent = $retrieve( $intentId );
 		} catch (\Exception $ex) {
 			return null;
 		}
 
-		if ( empty( $paymentIntent ) || empty( $paymentIntent->client_secret ) ||
-			! hash_equals( $paymentIntent->client_secret, $clientSecret ) ) {
+		if ( ! self::hasClientSecret( $intent, $clientSecret ) ) {
 			return null;
 		}
 
-		return $paymentIntent;
+		return $intent;
+	}
+
+	/**
+	 * Whether a PaymentIntent or SetupIntent retrieved from Stripe has the client secret a request posted, which only
+	 * the browser it was created for knows. Compared in constant time.
+	 *
+	 * @param object{client_secret?: string|null}|null $intent
+	 * @param string $clientSecret
+	 * @return bool
+	 */
+	private static function hasClientSecret( $intent, string $clientSecret ): bool {
+		return ! empty( $intent ) && ! empty( $intent->client_secret ) && hash_equals( (string) $intent->client_secret, $clientSecret );
 	}
 
 	/**
@@ -4452,6 +5086,34 @@ class Customer {
 		}
 
 		return $paymentIntent;
+	}
+
+	/**
+	 * Whether a donation's PaymentIntent can still take the amount its form validated: not confirmed yet, and in the
+	 * form's currency.
+	 *
+	 * @param \StripeWPFS\Stripe\PaymentIntent|object $paymentIntent
+	 * @param InlineDonationFormModel $donationFormModel
+	 * @return bool
+	 */
+	private function isRepriceableDonationPaymentIntent( $paymentIntent, InlineDonationFormModel $donationFormModel ): bool {
+		$isRepriceable = in_array( $paymentIntent->status, PaymentIntentBinding::getRepriceableStatuses(), true )
+			&& strtolower( (string) $paymentIntent->currency ) === strtolower( (string) $donationFormModel->getForm()->currency );
+
+		if ( ! $isRepriceable ) {
+			$this->logger->error(
+				__FUNCTION__,
+				sprintf(
+					'PaymentIntent %1$s is %2$s in %3$s, which the donation saved on form %4$s cannot reprice.',
+					$paymentIntent->id,
+					$paymentIntent->status,
+					$paymentIntent->currency,
+					$donationFormModel->getFormName()
+				)
+			);
+		}
+
+		return $isRepriceable;
 	}
 
 	/**
@@ -4516,9 +5178,7 @@ class Customer {
 			];
 		}
 
-		header( "Content-Type: application/json" );
-		echo json_encode( $return );
-		exit;
+		wp_send_json( $return );
 	}
 
 	private function reCalculatePricing() {
@@ -4562,7 +5222,8 @@ class Customer {
 			}
 		}
 
-		$couponInput = $this->readSanitizedPostValue( $_POST, 'coupon', '' );
+		// A form without the coupon field prices no coupon, also one posted by hand (#838).
+		$couponInput = Utils::hasCouponField( $form ) ? $this->readSanitizedPostValue( $_POST, 'coupon', '' ) : '';
 		if ( ! empty( $couponInput ) ) {
 			$coupon = $this->stripe->retrieveCouponByPromotionalCodeOrCouponCode( $couponInput );
 			$couponId = ! is_null( $coupon ) ? $coupon->id : null;
@@ -4571,7 +5232,7 @@ class Customer {
 		$pricingData = new \StdClass;
 		$pricingData->formType = $formType;
 		$pricingData->formId = $formId;
-		$this->readPricingTaxDetails( $_POST, $pricingData );
+		$this->readPricingTaxDetails( $_POST, $pricingData, $form );
 		$pricingData->couponCode = $couponId;
 		$pricingData->coupon = $coupon;
 		$pricingData->feeRecoveryAccepted = '1' === $this->readSanitizedPostValue( $_POST, 'feeRecoveryAccepted' );
@@ -4665,7 +5326,7 @@ class Customer {
 			);
 		}
 
-		$minimumAmount = isset( $form->minimumPaymentAmount ) ? (int) $form->minimumPaymentAmount : 0;
+		$minimumAmount = Currencies::getMinimumCustomAmount( $form->currency, isset( $form->minimumPaymentAmount ) ? (int) $form->minimumPaymentAmount : 0 );
 		if ( (int) $customAmount < $minimumAmount ) {
 			return sprintf(
 				/* translators: Form field validation error message when custom amount is less than the minimum payment amount */
@@ -4694,20 +5355,22 @@ class Customer {
 			];
 		}
 
-		header( "Content-Type: application/json" );
-		echo json_encode( $return );
-		exit;
+		wp_send_json( $return );
 	}
 
 	/**
 	 * Get form model by form type.
 	 *
 	 * @param string $form_type The form type.
-	 * @return InlineDonationFormModel|InlinePaymentFormModel
+	 * @return InlineDonationFormModel|InlinePaymentFormModel|InlineSubscriptionFormModel
 	 */
 	private function getFormModel( $form_type ) {
 		if ( Main::FORM_TYPE_INLINE_DONATION === $form_type ) {
 			return new InlineDonationFormModel( $this->loggerService );
+		}
+		// Subscription forms have their own table and captcha check (#834).
+		if ( Main::FORM_TYPE_INLINE_SUBSCRIPTION === $form_type ) {
+			return new InlineSubscriptionFormModel( $this->loggerService );
 		}
 
 		return new InlinePaymentFormModel( $this->loggerService );
@@ -4804,7 +5467,7 @@ class Customer {
 		$metadata = $this->getPaymentIntentMetadataArray( $paymentIntent );
 
 		// Saved before the save request recorded the donation on the PaymentIntent, or not by this site.
-		if ( ! $this->isSignedChargeBasis( $paymentIntent, $metadata, self::DONATION_CHARGE_BASIS_KEYS ) ) {
+		if ( ! $this->isSignedChargeBasis( $paymentIntent, $metadata, self::DONATION_CHARGE_BASIS_KEYS, self::DONATION_CHARGE_BINDING_KEYS ) ) {
 			return (int) $paymentIntent->amount === $this->calculateDonationChargeAmount( $donationFormModel );
 		}
 
@@ -4878,7 +5541,7 @@ class Customer {
 
 		$metadata = $this->getPaymentIntentMetadataArray( $paymentIntent );
 		if (
-			! $this->isSignedChargeBasis( $paymentIntent, $metadata, self::DONATION_CHARGE_BASIS_KEYS )
+			! $this->isSignedChargeBasis( $paymentIntent, $metadata, self::DONATION_CHARGE_BASIS_KEYS, self::DONATION_CHARGE_BINDING_KEYS )
 			|| (int) $paymentIntent->amount !== (int) $metadata[ self::METADATA_KEY_DONATION_AMOUNT ] + (int) $metadata[ self::METADATA_KEY_RECOVERY_FEE ]
 		) {
 			return false;
@@ -4921,11 +5584,10 @@ class Customer {
 	 * @return array<string,bool>
 	 */
 	private function saveOnetimeDonation( $donationFormModel ) {
-		$paymentIntentId = $donationFormModel->getStripePaymentIntentId();
-		$clientSecret = $donationFormModel->getStripePaymentIntentClientSecret();
-
-		$paymentIntent = $this->getClientSecretVerifiedPaymentIntent( $paymentIntentId, $clientSecret );
-		if ( empty( $paymentIntent ) ) {
+		// Only the intent created for this form, not confirmed yet and in its currency, takes the amount this form
+		// validated: another form's intent would be charged and recorded at it (#845).
+		$paymentIntent = $this->getVerifiedDonationPaymentIntent( $donationFormModel );
+		if ( empty( $paymentIntent ) || ! $this->isRepriceableDonationPaymentIntent( $paymentIntent, $donationFormModel ) ) {
 			wp_send_json_error( [ 'message' => __( 'Unauthorized', 'wp-full-stripe-free' ) ], 403 );
 		}
 
@@ -4972,7 +5634,8 @@ class Customer {
 		$metadata[ self::METADATA_KEY_DONATION_AMOUNT ] = (string) (int) $donationFormModel->getAmount();
 		$metadata[ self::METADATA_KEY_RECOVERY_FEE ] = (string) $recoveryFee;
 		$metadata[ self::METADATA_KEY_FEE_RECOVERY_ACCEPTED ] = empty( $donationFormModel->getFeeRecoveryAccepted() ) ? '0' : '1';
-		$metadata[ self::METADATA_KEY_CHARGE_SIGNATURE ] = $this->signChargeBasis( $paymentIntent->id, $metadata, self::DONATION_CHARGE_BASIS_KEYS );
+		$metadata = PaymentIntentBinding::preserveBindingMetadata( $paymentIntent, $metadata );
+		$metadata[ self::METADATA_KEY_CHARGE_SIGNATURE ] = $this->signChargeBasis( $paymentIntent->id, $metadata, array_merge( self::DONATION_CHARGE_BASIS_KEYS, self::DONATION_CHARGE_BINDING_KEYS ) );
 
 		// Stripe updates need metadata as a plain key/value map, a retrieved
 		// PaymentIntent declares metadata as a StripeObject, so build a separate payload.
@@ -4980,7 +5643,7 @@ class Customer {
 		$paymentIntentUpdate->id = $paymentIntent->id;
 		$paymentIntentUpdate->amount = $amount;
 		$paymentIntentUpdate->description = isset( $paymentIntent->description ) ? $paymentIntent->description : null;
-		$paymentIntentUpdate->metadata = PaymentIntentBinding::preserveBindingMetadata( $paymentIntent, $metadata );
+		$paymentIntentUpdate->metadata = $metadata;
 
 		$this->stripe->updatePaymentIntent( $paymentIntentUpdate, true );
 
@@ -5085,7 +5748,7 @@ class Customer {
 			$bindingResult = $paymentFormModel->bind();
 
 			// A donation Stripe already charged is checked against its save request, which the form checked, not the
-			// form as edited since.
+			// form as edited since. As in isChargedDraftPayment(), the lookup runs without a captcha by design (#834).
 			$isChargedDonation = $bindingResult->hasErrors() && $this->bindToChargedDonation( $paymentFormModel );
 			// Bound again, the request still refused only has its custom field values filtered here.
 			if ( $isChargedDonation && $paymentFormModel->bind()->hasErrors() ) {
@@ -5186,30 +5849,66 @@ class Customer {
 
 		$paymentIntentResult = new DonationPaymentIntentResult();
 		$paymentIntentResult->setNonce( $donationFormModel->getNonce() );
+		if ( ! $donationFormModel->getStripePaymentIntentId() ) {
+			return $this->chargeOnetimeDonation( $donationFormModel, $paymentIntentResult, null );
+		}
+
 		// get the payment intent from Stripe to be able to react to status etc.
-		if ( $donationFormModel->getStripePaymentIntentId() ) {
-			$submittedPaymentIntent = $this->getVerifiedDonationPaymentIntent( $donationFormModel );
+		$submittedPaymentIntent = $this->getVerifiedDonationPaymentIntent( $donationFormModel );
+		if ( is_null( $submittedPaymentIntent ) ) {
+			$this->logger->error(
+				__FUNCTION__,
+				sprintf(
+					'PaymentIntent %1$s does not belong to the donation submitted on form %2$s, refusing the charge.',
+					$donationFormModel->getStripePaymentIntentId(),
+					$donationFormModel->getFormName()
+				)
+			);
 
-			if ( is_null( $submittedPaymentIntent ) ) {
-				$this->logger->error(
-					__FUNCTION__,
-					sprintf(
-						'PaymentIntent %1$s does not belong to the donation submitted on form %2$s, refusing the charge.',
-						$donationFormModel->getStripePaymentIntentId(),
-						$donationFormModel->getFormName()
-					)
-				);
+			return $this->createPaymentIntentResultFailed(
+				$paymentIntentResult,
+				/* translators: Banner title of failed transaction */
+				__( 'Failed', 'wp-full-stripe-free' ),
+				__( 'Invalid request', 'wp-full-stripe-free' )
+			);
+		}
 
-				return $this->createPaymentIntentResultFailed(
-					$paymentIntentResult,
-					/* translators: Banner title of failed transaction */
-					__( 'Failed', 'wp-full-stripe-free' ),
-					__( 'Invalid request', 'wp-full-stripe-free' )
-				);
+		return $this->completeDonationOnce(
+			$submittedPaymentIntent->id,
+			$paymentIntentResult,
+			function () use ( $donationFormModel, $paymentIntentResult, $submittedPaymentIntent ): DonationPaymentIntentResult {
+				return $this->chargeOnetimeDonation( $donationFormModel, $paymentIntentResult, $submittedPaymentIntent );
+			}
+		);
+	}
+
+	/**
+	 * Charges a one-time donation, or finishes the one whose PaymentIntent the request posted.
+	 *
+	 * @param InlineDonationFormModel $donationFormModel
+	 * @param DonationPaymentIntentResult $paymentIntentResult
+	 * @param \StripeWPFS\Stripe\PaymentIntent|null $submittedPaymentIntent The PaymentIntent posted with its client secret, or
+	 *        null for none.
+	 * @return DonationPaymentIntentResult
+	 * @throws \Exception
+	 */
+	private function chargeOnetimeDonation( $donationFormModel, DonationPaymentIntentResult $paymentIntentResult, $submittedPaymentIntent ): DonationPaymentIntentResult {
+		$submittedMetadata = [];
+		$reportedDonation = null;
+		if ( ! is_null( $submittedPaymentIntent ) ) {
+			$submittedMetadata = $this->getPaymentIntentMetadataArray( $submittedPaymentIntent );
+			$reportedDonation = $this->findReportedDonation( $submittedPaymentIntent->id );
+			$reportedResult = is_null( $reportedDonation ) ? null : $this->answerReportedDonation(
+				$donationFormModel,
+				$paymentIntentResult,
+				$reportedDonation,
+				1 !== (int) $donationFormModel->getForm()->generateInvoice || ! empty( $submittedMetadata[ self::METADATA_KEY_INVOICE_ID ] )
+			);
+			if ( ! is_null( $reportedResult ) ) {
+				return $reportedResult;
 			}
 
 			// The first invoice of a recurring donation is not a one-time donation (#738).
-			$submittedMetadata = $this->getPaymentIntentMetadataArray( $submittedPaymentIntent );
 			if ( ! empty( $submittedMetadata[ self::METADATA_KEY_SUBSCRIPTION_ID ] ) ) {
 				$this->logger->error(
 					__FUNCTION__,
@@ -5226,6 +5925,31 @@ class Customer {
 					/* translators: Banner title of failed transaction */
 					__( 'Failed', 'wp-full-stripe-free' ),
 					__( 'Invalid request', 'wp-full-stripe-free' )
+				);
+			}
+
+			// A PaymentIntent no request can finish, such as one never paid, is refused before the customer is looked
+			// up or integrations are told (#840).
+			if ( ! in_array( $submittedPaymentIntent->status, self::FINISHABLE_DONATION_PAYMENT_INTENT_STATUSES, true ) ) {
+				$this->logger->error(
+					__FUNCTION__,
+					sprintf(
+						'PaymentIntent %1$s is %2$s, which no request can finish, refusing the charge on form %3$s.',
+						$submittedPaymentIntent->id,
+						$submittedPaymentIntent->status,
+						$donationFormModel->getFormName()
+					)
+				);
+
+				return $this->createPaymentIntentResultFailed(
+					$paymentIntentResult,
+					/* translators: Banner title of failed transaction */
+					__( 'Failed', 'wp-full-stripe-free' ),
+					sprintf(
+						/* translators: %s: status reported by Stripe */
+						__( "Invalid PaymentIntent status '%s'.", 'wp-full-stripe-free' ),
+						$submittedPaymentIntent->status
+					)
 				);
 			}
 
@@ -5276,67 +6000,44 @@ class Customer {
 			);
 		}
 
-		$createCustomerOptions = new CreateCustomerOptions();
-		$createCustomerOptions->addMetadata = false;
-		// One-time donations are charged once, never again, so the PaymentMethod is not saved.
-		$createCustomerOptions->attachPaymentMethod = false;
-		$this->createOrRetrieveCustomerByFormModel( $donationFormModel, $createCustomerOptions );
+		if ( is_null( $reportedDonation ) ) {
+			$createCustomerOptions = new CreateCustomerOptions();
+			$createCustomerOptions->addMetadata = false;
+			// One-time donations are charged once, never again, so the PaymentMethod is not saved.
+			$createCustomerOptions->attachPaymentMethod = false;
+			$this->createOrRetrieveCustomerByFormModel( $donationFormModel, $createCustomerOptions );
+		} else {
+			// A reported donation sent again only to pay its invoice gets it on the customer it was charged on (#836).
+			$chargedCustomer = $donationFormModel->getStripePaymentIntent()->customer;
+			$chargedCustomerId = is_object( $chargedCustomer ) ? $chargedCustomer->id : $chargedCustomer;
+			if ( ! empty( $chargedCustomerId ) ) {
+				$donationFormModel->setStripeCustomer( $this->stripe->retrieveCustomer( (string) $chargedCustomerId ) );
+			}
+		}
 
 		$transactionData = TransactionDataService::createDonationDataByFormModel( $donationFormModel );
 
-		$this->fireBeforeInlineDonationAction( $donationFormModel, $transactionData );
+		if ( is_null( $reportedDonation ) ) {
+			$this->fireBeforeInlineDonationAction( $donationFormModel, $transactionData );
+		}
 
 		$paymentIntent = null;
 		$latestCharge = null;
 
-		if ( '1' === $donationFormModel->getForm()->generateInvoice ) {
-			$createInvoiceOptions = new CreateOneTimeInvoiceOptions();
-			// Marked paid below. Advanced automatically, Stripe would finalize it later and try to collect it if
-			// that failed.
-			$createInvoiceOptions->autoAdvance = false;
-			// Records the charge after the fact: the donation as saved, and the rest of what the PaymentIntent
-			// charged as its recovery fee.
-			$invoiceContext = $this->createOneTimeInvoiceContext( $donationFormModel );
-			$chargedPaymentIntent = $donationFormModel->getStripePaymentIntent();
-			if ( ! empty( $chargedPaymentIntent ) ) {
-				$invoiceContext->currency = $chargedPaymentIntent->currency;
-				$invoiceContext->recoveryFee = max( 0, (int) $chargedPaymentIntent->amount - (int) $invoiceContext->amount );
-			}
-			$paidStripeInvoice = $this->createPaidInvoiceForPaymentIntent( $invoiceContext, $createInvoiceOptions, $donationFormModel->getStripePaymentIntentId() );
-
-			$transactionData->setStripeInvoiceId( $paidStripeInvoice->id );
-			$transactionData->setInvoiceUrl( $paidStripeInvoice->invoice_pdf );
-			$transactionData->setInvoiceNumber( $paidStripeInvoice->number );
-
-			if ( $donationFormModel->getStripePaymentIntent() ) {
-				// no need to refetch the PaymentIntent if it is already available
-				$paymentIntent = $donationFormModel->getStripePaymentIntent();
-			} else {
-				$this->logger->debug( __FUNCTION__, "Retrieving PaymentIntent..." );
-				try {
-					$paymentIntent = $this->stripe->retrievePaymentIntent( $donationFormModel->getStripePaymentIntentId() );
-				} catch ( \Exception $e ) {
-					// Fallback if retrieval fails
-					$this->logger->debug( __FUNCTION__, "Failed to retrieve PaymentIntent: " . $e->getMessage() );
-					$paymentIntent = null;
-				}
+		if ( $donationFormModel->getStripePaymentIntent() ) {
+			// no need to refetch the PaymentIntent if it is already available
+			$paymentIntent = $donationFormModel->getStripePaymentIntent();
+		} else if ( ! empty( $donationFormModel->getStripePaymentIntentId() ) ) {
+			$this->logger->debug( __FUNCTION__, "Retrieving PaymentIntent..." );
+			try {
+				$paymentIntent = $this->stripe->retrievePaymentIntent( $donationFormModel->getStripePaymentIntentId() );
+			} catch ( \Exception $e ) {
+				// Fallback if retrieval fails
+				$this->logger->debug( __FUNCTION__, "Failed to retrieve PaymentIntent: " . $e->getMessage() );
+				$paymentIntent = null;
 			}
 		} else {
-			if ( $donationFormModel->getStripePaymentIntent() ) {
-				// no need to refetch the PaymentIntent if it is already available
-				$paymentIntent = $donationFormModel->getStripePaymentIntent();
-			} else if ( ! empty( $donationFormModel->getStripePaymentIntentId() ) ) {
-				$this->logger->debug( __FUNCTION__, "Retrieving PaymentIntent..." );
-				try {
-					$paymentIntent = $this->stripe->retrievePaymentIntent( $donationFormModel->getStripePaymentIntentId() );
-				} catch ( \Exception $e ) {
-					// Fallback if retrieval fails
-					$this->logger->debug( __FUNCTION__, "Failed to retrieve PaymentIntent: " . $e->getMessage() );
-					$paymentIntent = null;
-				}
-			} else {
-				$paymentIntent = $this->createPaymentIntentForDonation( $donationFormModel, $transactionData );
-			}
+			$paymentIntent = $this->createPaymentIntentForDonation( $donationFormModel, $transactionData );
 		}
 
 		if ( $paymentIntent !== null ) {
@@ -5355,9 +6056,11 @@ class Customer {
 				$paymentIntent->customerId = $donationFormModel->getStripeCustomer()->id;
 			}
 
+			// The amount only while Stripe takes it: it refuses one on a PaymentIntent already confirmed, as a processing
+			// bank debit is.
 			$this->stripe->updatePaymentIntent(
 				$paymentIntent,
-				! $this->paymentIntentSucceeded( $paymentIntent ),
+				in_array( $paymentIntent->status, PaymentIntentBinding::getRepriceableStatuses(), true ),
 				Mailer::canSendDonationStripeReceipt( $donationFormModel->getForm() ) ? $donationFormModel->getCardHolderEmail() : null
 			);
 
@@ -5394,6 +6097,9 @@ class Customer {
 
 					// Not tied to the insert: the webhook fallback may have recorded the donation first.
 					$this->setChargedDonationFee( $transactionData, $donationFormModel, $paymentIntent );
+					// After the donation is recorded, so a failing invoice leaves it recorded, and before the action
+					// and the receipt, which name the invoice.
+					$this->createInvoiceOfOnetimeDonation( $donationFormModel, $transactionData, $paymentIntent, $submittedMetadata );
 					$this->fireAfterInlineDonationAction( $donationFormModel, $transactionData, $paymentIntent );
 
 					$this->createPaymentIntentResultSuccess(
@@ -5412,6 +6118,21 @@ class Customer {
 						__( 'Payment succeeded but charge data is unavailable.', 'wp-full-stripe-free' )
 					);
 				}
+			} elseif ( \StripeWPFS\Stripe\PaymentIntent::STATUS_PROCESSING === $paymentIntent->status ) {
+				// A bank debit Stripe hasn't settled yet. charge.succeeded records the donation once it has, and invoices it
+				// on a form that generates invoices; until then integrations aren't told and the donor isn't sent to the
+				// thank-you page.
+				if ( 1 === (int) $donationFormModel->getForm()->generateInvoice ) {
+					$this->invoiceDonationWhenCharged( $paymentIntent, (string) $donationFormModel->getProductName() );
+				}
+
+				return $this->createPaymentIntentResultSuccess(
+					$paymentIntentResult,
+					/* translators: Banner title of a donation the donor's bank is still processing */
+					__( 'Processing', 'wp-full-stripe-free' ),
+					/* translators: Banner message of a donation the donor's bank is still processing */
+					__( 'Your donation is being processed. Your bank can take a few days to complete the payment.', 'wp-full-stripe-free' )
+				);
 			} else {
 				$this->createPaymentIntentResultFailed(
 					$paymentIntentResult,
@@ -5437,6 +6158,30 @@ class Customer {
 		$this->handleRedirect( $donationFormModel, $transactionData, $paymentIntentResult );
 
 		return $paymentIntentResult;
+	}
+
+	/**
+	 * Has a donation invoiced once its bank debit settled, under the product name the form gives it now ("Donation" when
+	 * the form names none). charge.succeeded invoices it when it comes after the mark. The debit can settle, and its
+	 * event find no mark, while this request runs, so the PaymentIntent is read again after marking it, and invoiced
+	 * when it is charged already. A failure is logged: the donation is then recorded without an invoice.
+	 *
+	 * @param \StripeWPFS\Stripe\PaymentIntent|object $paymentIntent
+	 * @param string $productName
+	 * @return void
+	 */
+	private function invoiceDonationWhenCharged( $paymentIntent, string $productName ): void {
+		$paymentIntentUpdate = new \stdClass();
+		$paymentIntentUpdate->id = $paymentIntent->id;
+		$paymentIntentUpdate->description = isset( $paymentIntent->description ) ? $paymentIntent->description : null;
+		$paymentIntentUpdate->metadata = [ self::METADATA_KEY_INVOICE_WHEN_CHARGED => $productName ];
+
+		try {
+			$this->stripe->updatePaymentIntent( $paymentIntentUpdate );
+			( new PaymentIntentInvoice( $this->stripe, $this->logger ) )->invoiceDonationChargedAfterItsRequest( $paymentIntent->id );
+		} catch ( \Exception $ex ) {
+			$this->logger->error( __FUNCTION__, sprintf( 'Cannot have PaymentIntent %s invoiced once it is charged.', $paymentIntent->id ), $ex );
+		}
 	}
 
 	/**

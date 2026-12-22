@@ -103,24 +103,130 @@ jQuery.noConflict();
       window.location = window.location.pathname + "?t=" + Date.now();
     }
 
+    // Settled at once, unless the page has the server set its session cookie first.
+    var sessionCookieSet = $.when();
+
+    /**
+     * The headers of every portal request: the token of this page's session, which tells the plugin the request
+     * comes from the portal page. A page without a session still sends the header, which a form on another site
+     * can't.
+     *
+     * @return {Object<string, string>} The headers.
+     */
+    function portalHeaders() {
+      const token = wpfsCustomerPortalSettings.sessionData.portalToken;
+
+      return { "X-WPFS-Portal-Token": token || "none" };
+    }
+
+    /**
+     * Tells the customer when the plugin refused a request because the page's session has ended, such as after an
+     * hour, and reloads the page, which then asks them to sign in again.
+     *
+     * @param {Object} jqXHR The failed request.
+     * @return {boolean} Whether the request was refused that way.
+     */
+    function handleEndedSession(jqXHR) {
+      const body = jqXHR && jqXHR.responseJSON;
+      if (!body || "wpfs_customer_portal_not_authenticated" !== body.code) {
+        return false;
+      }
+
+      window.alert(
+        __(
+          "This page is out of date. Reload it and try again.",
+          "wp-full-stripe-free"
+        )
+      );
+      reloadPage();
+
+      return true;
+    }
+
+    /**
+     * Calls the request's own error callback unless the session has ended, which handleEndedSession() handles.
+     *
+     * @param {((...args: Array<unknown>) => void)|undefined} error The request's error callback.
+     * @return {(...args: Array<unknown>) => void} The error callback to use.
+     */
+    function unlessSessionEnded(error) {
+      return function (jqXHR) {
+        if (!handleEndedSession(jqXHR) && error) {
+          error.apply(this, arguments);
+        }
+      };
+    }
+
     /**
      * POSTs to admin-ajax.php and expects JSON back.
      *
      * @param {Object} settings jQuery.ajax() settings: the data and callbacks.
-     * @return {Object} The jqXHR of the request.
+     * @return {PromiseLike<Object>} A promise of the request, sent once the session cookie is set. It has no jqXHR
+     *                              methods such as abort().
      */
     function portalPost(settings) {
-      return $.ajax(
-        $.extend(
-          {
-            type: "POST",
-            url: wpfsCustomerPortalSettings.ajaxUrl,
-            cache: false,
-            dataType: "json",
-          },
-          settings
-        )
-      );
+      return sessionCookieSet.then(function () {
+        return $.ajax(
+          $.extend(
+            {
+              type: "POST",
+              url: wpfsCustomerPortalSettings.ajaxUrl,
+              cache: false,
+              dataType: "json",
+              headers: portalHeaders(),
+            },
+            settings,
+            { error: unlessSessionEnded(settings.error) }
+          )
+        );
+      });
+    }
+
+    /**
+     * Backbone's sync with the portal's headers, for the REST requests.
+     *
+     * @param {string} method  The sync method.
+     * @param {Object} model   The model or collection.
+     * @param {Object} options The request options.
+     * @return {PromiseLike<Object>} A promise of the request, sent once the session cookie is set. It has no jqXHR
+     *                              methods such as abort().
+     */
+    function portalSync(method, model, options) {
+      options.headers = $.extend({}, options.headers, portalHeaders());
+      options.error = unlessSessionEnded(options.error);
+      // A save with { wait: true } holds its new attributes only while sync runs, so the body is taken now.
+      if (method !== "read" && !options.attrs) {
+        options.attrs = model.toJSON(options);
+      }
+
+      return sessionCookieSet.then(function () {
+        return Backbone.sync(method, model, options);
+      });
+    }
+
+    /**
+     * Has the server set the cookie of the session this WordPress-login page opened. Portal requests wait for it, so
+     * they carry the session the page's token belongs to.
+     *
+     * @return {PromiseLike<void>} A promise that resolves once the cookie is set, or setting it failed or took too long.
+     */
+    function setSessionCookie() {
+      return $.ajax({
+        type: "POST",
+        url: wpfsCustomerPortalSettings.ajaxUrl,
+        cache: false,
+        dataType: "json",
+        // Every portal request waits for this one.
+        timeout: 15000,
+        headers: portalHeaders(),
+        data: {
+          action: "wp_full_stripe_set_portal_session_cookie",
+          sessionId: wpfsCustomerPortalSettings.sessionData.sessionId,
+        },
+      }).then(null, function () {
+        // The portal's requests then answer that the page is out of date.
+        return $.when();
+      });
     }
 
     function submitCardData($form, card, paymentMethodId, setupIntentId) {
@@ -130,7 +236,6 @@ jQuery.noConflict();
       portalPost({
         data: {
           action: "wp_full_stripe_update_card",
-          sessionId: wpfsCustomerPortalSettings.sessionData.sessionId,
           paymentMethodId: paymentMethodId,
           setupIntentId: setupIntentId,
         },
@@ -331,7 +436,6 @@ jQuery.noConflict();
         portalPost({
           data: {
             action: "wp_full_stripe_reset_card_update_session",
-            sessionId: wpfsCustomerPortalSettings.sessionData.sessionId,
           },
           success: function (data) {
             reloadPage();
@@ -367,7 +471,6 @@ jQuery.noConflict();
         portalPost({
           data: {
             action: "wp_full_stripe_validate_security_code",
-            sessionId: wpfsCustomerPortalSettings.sessionData.sessionId,
             securityCode: securityCode,
           },
           success: function (data) {
@@ -401,6 +504,26 @@ jQuery.noConflict();
         return false;
       });
     };
+    // Bound on its own: the card form loads later, or not at all when Stripe can't be reached.
+    WPFS.initLogout = function () {
+      $("#wpfs-anchor-logout").click(function (e) {
+        e.preventDefault();
+        //noinspection JSUnresolvedVariable
+        portalPost({
+          data: {
+            action: "wp_full_stripe_reset_card_update_session",
+          },
+          success: function (data) {
+            reloadPage();
+          },
+          error: function (jqXHR, textStatus, errorThrown) {
+            logError("#wpfs-anchor-logout.click", jqXHR, textStatus, errorThrown);
+          },
+          complete: function () {},
+        });
+      });
+    };
+
     WPFS.initUpdateCardForm = function () {
       // init stripe payment element
       var $cards = $('#wpfs-update-card-form [data-toggle="card"]');
@@ -449,28 +572,6 @@ jQuery.noConflict();
           cardElement = elements.create("payment");
           cardElement.mount('#wpfs-update-card-form [data-toggle="card"]');
 
-          $("#wpfs-anchor-logout").click(function (e) {
-            e.preventDefault();
-            //noinspection JSUnresolvedVariable
-            portalPost({
-              data: {
-                action: "wp_full_stripe_reset_card_update_session",
-                sessionId: wpfsCustomerPortalSettings.sessionData.sessionId,
-              },
-              success: function (data) {
-                reloadPage();
-              },
-              error: function (jqXHR, textStatus, errorThrown) {
-                logError(
-                  "#wpfs-anchor-logout.click",
-                  jqXHR,
-                  textStatus,
-                  errorThrown
-                );
-              },
-              complete: function () {},
-            });
-          });
           $("#wpfs-anchor-update-card").click(function () {
             if (cardElement != null) {
               cardElement.clear();
@@ -559,15 +660,10 @@ jQuery.noConflict();
 
         // tnagy create form data array
         var data = $form.serializeArray();
-        // tnagy add action and session ID
+        // tnagy add action
         data.push({
           name: "action",
           value: "wp_full_stripe_cancel_my_subscription",
-        });
-        //noinspection JSUnresolvedVariable
-        data.push({
-          name: "sessionId",
-          value: wpfsCustomerPortalSettings.sessionData.sessionId,
         });
 
         // tnagy collect selected subscription IDs
@@ -651,7 +747,6 @@ jQuery.noConflict();
       portalPost({
         data: {
           action: "wp_full_stripe_toggle_invoice_view",
-          sessionId: wpfsCustomerPortalSettings.sessionData.sessionId,
         },
         success: function (data) {
           if (data.success) {
@@ -709,9 +804,11 @@ jQuery.noConflict();
             newPlanId: "",
             availablePlans: [],
           },
+          sync: portalSync,
         });
         WPFS_MS.SubscriptionList = Backbone.Collection.extend({
           model: WPFS_MS.Subscription,
+          sync: portalSync,
           url: function () {
             return (
               wpfsCustomerPortalSettings.restUrl +
@@ -1544,18 +1641,13 @@ jQuery.noConflict();
       });
     };
 
-    function setCookie(name, value, days) {
-      var expires = "";
-      if (days) {
-        var date = new Date();
-        date.setTime(date.getTime() + days * 24 * 60 * 60 * 1000);
-        expires = "; expires=" + date.toUTCString();
-      }
-      document.cookie = name + "=" + (value || "") + expires + "; path=/";
-    }
-
+    /**
+     * Removes a cookie an earlier version of this script set. The server's own cookie is out of a script's reach.
+     *
+     * @param {string} name The cookie's name.
+     */
     function eraseCookie(name) {
-      document.cookie = name + "=; Max-Age=-99999999;";
+      document.cookie = name + "=; max-age=0; path=/; samesite=lax";
     }
 
     WPFS.runCookieAction = function () {
@@ -1564,11 +1656,7 @@ jQuery.noConflict();
       ) {
         switch (wpfsCustomerPortalSettings.sessionData.action) {
           case "setCookie":
-            setCookie(
-              wpfsCustomerPortalSettings.sessionData.cookieName,
-              wpfsCustomerPortalSettings.sessionData.sessionId,
-              wpfsCustomerPortalSettings.sessionData.cookieValidUntilHours
-            );
+            sessionCookieSet = setSessionCookie();
             break;
           case "removeCookie":
             eraseCookie(wpfsCustomerPortalSettings.sessionData.cookieName);
@@ -1620,7 +1708,7 @@ jQuery.noConflict();
 
         portalPost({
           data: {
-            action: "wp_get_Setup_Intent_Client_Secret",
+            action: "wp_full_stripe_create_card_setup_intent",
           },
           success: function (data) {
             if (debugLog) {
@@ -1654,11 +1742,13 @@ jQuery.noConflict();
 
     WPFS.initEnterEmailAddressForm();
     WPFS.initEnterSecurityCodeForm();
+    // First, so every portal request waits for the session cookie.
+    WPFS.runCookieAction();
+    WPFS.initLogout();
     WPFS.initUpdateCardForm();
     WPFS.initCancelSubscriptionForm();
     WPFS.initManagedSubscriptions();
     WPFS.initSelectAccount();
-    WPFS.runCookieAction();
 
     WPFS.ready();
   });

@@ -7,6 +7,7 @@ use ThemeIsle\WPFullPay\Customer\Customer;
 use ThemeIsle\WPFullPay\Database;
 use ThemeIsle\WPFullPay\Forms\Fields\CustomFieldDef;
 use ThemeIsle\WPFullPay\Forms\Fields\CustomFields;
+use ThemeIsle\WPFullPay\Forms\Validators\FormValidator;
 use ThemeIsle\WPFullPay\Locale\Countries;
 use ThemeIsle\WPFullPay\Logging\LoggerAddOn;
 use ThemeIsle\WPFullPay\Logging\LoggerService;
@@ -79,6 +80,13 @@ abstract class FormModel implements Binder
 	 */
 	const METADATA_KEY_TAX_LOCATION = 'wpfs_tax_location';
 
+	/**
+	 * @var string Metadata key naming, separated by commas, the address keys whose value escapes a `|` or a backslash it
+	 *             holds (#845). Earlier versions joined the parts as they were, and a custom field can take an address
+	 *             key the form doesn't use, so a value it doesn't name is split as it was written.
+	 */
+	const METADATA_KEY_ADDRESS_ESCAPED = 'wpfs_address_escaped';
+
 	protected $action;
 	protected $formName;
 	protected $formGetParameters;
@@ -122,6 +130,12 @@ abstract class FormModel implements Binder
 
 	/** @var bool */
 	protected $__requireFreshCaptcha = false;
+	/** @var bool Whether binding looks nothing up in Stripe until the captcha of the request passed. */
+	protected $__checkCaptchaFirst = false;
+	/** @var bool Whether binding looks nothing up in Stripe, the handler taking the price and coupon from elsewhere. */
+	protected $__skipStripeLookups = false;
+	/** @var BindingResult|null The captcha check of this binding, run once: Google accepts a token only once. */
+	protected $__captchaResult;
 
 	protected $__form;
 	protected $__formHash;
@@ -424,11 +438,14 @@ abstract class FormModel implements Binder
 	public function bindByArray($postData)
 	{
 		$bindingResult = new BindingResult();
+		$this->__captchaResult = null;
 
 		$this->action = $this->getSanitizedArrayParam($postData, self::PARAM_WPFS_FORM_ACTION);
 		$this->formName = $this->getSanitizedArrayParam($postData, self::PARAM_WPFS_FORM_NAME);
 		$this->formGetParameters = $this->getURLDecodedArrayParam($postData, self::PARAM_WPFS_FORM_GET_PARAMETERS);
-		$this->referrer = $this->getSanitizedArrayParam($postData, self::PARAM_WPFS_REFERRER);
+		// Checkout sends the customer back to this page, which the browser posts: it must be on the site.
+		$referrer = $this->getSanitizedArrayParam($postData, self::PARAM_WPFS_REFERRER);
+		$this->referrer = empty( $referrer ) ? $referrer : wp_validate_redirect( $referrer, home_url() );
 		$this->stripePaymentMethodId = $this->getSanitizedArrayParam($postData, self::PARAM_WPFS_STRIPE_PAYMENT_METHOD_ID);
 		$this->stripePaymentIntentId = $this->getSanitizedArrayParam($postData, self::PARAM_WPFS_STRIPE_PAYMENT_INTENT_ID);
 		$this->stripeSetupIntentId = $this->getSanitizedArrayParam($postData, self::PARAM_WPFS_STRIPE_SETUP_INTENT_ID);
@@ -520,6 +537,10 @@ abstract class FormModel implements Binder
 
 	protected function prepareStripeCoupon()
 	{
+		// A form without the coupon field takes none; the validator drops the code once it knows the form.
+		if (!is_null($this->__form) && !Utils::hasCouponField($this->__form)) {
+			return;
+		}
 		if (isset($this->couponCode) && !empty($this->couponCode)) {
 			$discount = $this->retrieveCouponOrPromotionalCode();
 			$discountData = $this->extractDiscountData($discount);
@@ -1076,6 +1097,71 @@ abstract class FormModel implements Binder
 	}
 
 	/**
+	 * Makes binding look nothing up in Stripe until the captcha of the request passed, and refuses a request whose
+	 * captcha failed with that error alone. Set by the handlers that refuse a request with any binding error (#834).
+	 *
+	 * @param bool $checkCaptchaFirst
+	 * @return void
+	 */
+	public function setCheckCaptchaFirst($checkCaptchaFirst)
+	{
+		$this->__checkCaptchaFirst = (bool) $checkCaptchaFirst;
+	}
+
+	/**
+	 * @return bool
+	 */
+	public function getCheckCaptchaFirst()
+	{
+		return $this->__checkCaptchaFirst;
+	}
+
+	/**
+	 * Makes binding look nothing up in Stripe. Set by the handler that replaces the posted coupon with its draft's.
+	 *
+	 * @return void
+	 */
+	public function skipStripeLookups()
+	{
+		$this->__skipStripeLookups = true;
+	}
+
+	/**
+	 * @return BindingResult|null
+	 */
+	public function getCaptchaResult()
+	{
+		return $this->__captchaResult;
+	}
+
+	/**
+	 * @param BindingResult $captchaResult
+	 * @return void
+	 */
+	public function setCaptchaResult($captchaResult)
+	{
+		$this->__captchaResult = $captchaResult;
+	}
+
+	/**
+	 * Whether binding may look the posted price or coupon up in Stripe. The client-secret request and the return from
+	 * Stripe's redirect use neither, and a submit request first checks its captcha (#834).
+	 *
+	 * @return bool
+	 */
+	protected function isStripeLookupAllowed()
+	{
+		if ($this->getRequireFreshCaptcha() || $this->__skipStripeLookups) {
+			return false;
+		}
+		if (!$this->getCheckCaptchaFirst() || !($this->__validator instanceof FormValidator)) {
+			return true;
+		}
+
+		return $this->__validator->isCaptchaPassed($this);
+	}
+
+	/**
 	 * @return mixed
 	 */
 	public function getBillingAddressCountryComposite()
@@ -1111,6 +1197,24 @@ abstract class FormModel implements Binder
 	}
 
 	/**
+	 * Adds an address's parts as one value, and names its key escaped when a part held a `|` or a backslash.
+	 *
+	 * @param array<string,mixed> $metadata
+	 * @param string $key
+	 * @param array<int,string|null> $parts
+	 * @return void
+	 */
+	private function addAddressMetadata(array &$metadata, string $key, array $parts): void
+	{
+		$metadata[$key] = Utils::joinMetadataList($parts);
+		if ($metadata[$key] !== implode('|', array_map('strval', $parts))) {
+			$escapedKeys = array_filter(explode(',', (string) ($metadata[self::METADATA_KEY_ADDRESS_ESCAPED] ?? '')));
+			$escapedKeys[] = $key;
+			$metadata[self::METADATA_KEY_ADDRESS_ESCAPED] = implode(',', $escapedKeys);
+		}
+	}
+
+	/**
 	 * Whether a custom field may not use the key: it is already set, or the plugin writes it on the
 	 * PaymentIntent, Checkout session or subscription next to the form metadata, where the two values
 	 * would overwrite each other.
@@ -1132,8 +1236,10 @@ abstract class FormModel implements Binder
 				SubscriptionFormModel::METADATA_KEY_SETUP_FEE,
 				self::METADATA_KEY_TERMS_OF_USE_ACCEPTED_AT,
 				self::METADATA_KEY_TAX_LOCATION,
+				self::METADATA_KEY_ADDRESS_ESCAPED,
 				Customer::METADATA_KEY_SUBSCRIPTION_ID,
 				Customer::METADATA_KEY_INVOICE_ID,
+				Customer::METADATA_KEY_INVOICE_WHEN_CHARGED,
 				Customer::METADATA_KEY_CUSTOM_FIELDS_SIGNATURE,
 			]
 		);
@@ -1176,7 +1282,7 @@ abstract class FormModel implements Binder
 				$metadata['billing_name'] = $this->billingName;
 			}
 			if (isset($this->billingAddressLine1) || isset($this->billingAddressZip) || isset($this->billingAddressCity) || isset($this->billingAddressCountry)) {
-				$metadata['billing_address'] = implode('|', [
+				$this->addAddressMetadata($metadata, 'billing_address', [
 					$this->billingAddressLine1,
 					$this->billingAddressLine2,
 					$this->billingAddressZip,
@@ -1192,7 +1298,7 @@ abstract class FormModel implements Binder
 				$metadata['shipping_name'] = $this->shippingName;
 			}
 			if (isset($this->shippingAddressLine1) || isset($this->shippingAddressZip) || isset($this->shippingAddressCity) || isset($this->shippingAddressCountry)) {
-				$metadata['shipping_address'] = implode('|', [
+				$this->addAddressMetadata($metadata, 'shipping_address', [
 					$this->shippingAddressLine1,
 					$this->shippingAddressLine2,
 					$this->shippingAddressZip,
@@ -1732,7 +1838,7 @@ abstract class FormModel implements Binder
 
 	/**
 	 * Apply the coupon a transaction was already priced with, looking its discount up again so pricing
-	 * applies it too. Forms without the coupon field keep only the code, as the validator leaves them.
+	 * applies it too. A form whose coupon field was removed since the draft keeps only the code.
 	 * Stripe already charged the payment, so a coupon that is gone or no longer valid keeps only its
 	 * code, and the payment is still checked and recorded, priced without the discount.
 	 *
@@ -1741,12 +1847,9 @@ abstract class FormModel implements Binder
 	public function restoreCouponCode($couponCode): void
 	{
 		// Replaces any coupon the request posted, which the transaction wasn't priced with.
+		$this->clearStripeDiscount();
 		$this->couponCode = $couponCode;
-		$this->__stripeDiscount = null;
-		$this->__stripeCoupon = null;
-		$this->__stripeDiscountId = null;
-		$this->__stripeDiscountType = null;
-		if (empty($couponCode) || empty($this->__form->showCouponInput)) {
+		if (empty($couponCode) || !Utils::hasCouponField($this->__form)) {
 			return;
 		}
 
@@ -1759,11 +1862,23 @@ abstract class FormModel implements Binder
 		// Stripe still returns an expired coupon, but rejects it on a new invoice.
 		if (isset($this->__stripeCoupon) && false === $this->__stripeCoupon->valid) {
 			$this->logger->error(__FUNCTION__, sprintf('Coupon %s is no longer valid, so it is not restored.', $couponCode));
-			$this->__stripeDiscount = null;
-			$this->__stripeCoupon = null;
-			$this->__stripeDiscountId = null;
-			$this->__stripeDiscountType = null;
+			$this->clearStripeDiscount();
+			$this->couponCode = $couponCode;
 		}
+	}
+
+	/**
+	 * Drops the coupon the request posted and any discount looked up for it, so that nothing applies or records it.
+	 *
+	 * @return void
+	 */
+	public function clearStripeDiscount(): void
+	{
+		$this->couponCode = null;
+		$this->__stripeDiscount = null;
+		$this->__stripeCoupon = null;
+		$this->__stripeDiscountId = null;
+		$this->__stripeDiscountType = null;
 	}
 
 	/**

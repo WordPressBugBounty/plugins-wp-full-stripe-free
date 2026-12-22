@@ -148,6 +148,9 @@ jQuery.noConflict();
       billingAnchorDayIntervalMessage:
         /* translators: Validation error message displayed when the entered number is not between 1 and 28 */
         __("Please enter a number between 1 and 28", "wp-full-stripe-free"),
+      noFixedPriceLabel:
+        /* translators: Shown instead of the amount of a Stripe price that has no fixed amount */
+        __("No fixed price", "wp-full-stripe-free"),
       planAndSetupFeeLabel:
         /* translators: Pricing label of a subscription plan. %1$s: Recurring amount, %2$s: One-time setup fee. */
         __("%1$s + %2$s setup fee", "wp-full-stripe-free"),
@@ -4107,7 +4110,22 @@ jQuery.noConflict();
       });
     }
 
+    /**
+     * A Stripe price the customer chooses the amount of, or one priced in fractions of a cent, has no
+     * fixed amount (#848): forms can't sell it, and it isn't free.
+     *
+     * @param {number|null|undefined} amount The price's unit_amount.
+     * @return {boolean} Whether the price has a fixed amount.
+     */
+    function hasFixedAmount(amount) {
+      return amount !== null && amount !== undefined;
+    }
+
     function formatProductPrice(currencyFormatter, currencyKey, amount) {
+      if (!hasFixedAmount(amount)) {
+        return l10n.noFixedPriceLabel;
+      }
+
       var currency = wpfsCurrencies[currencyKey];
       var currencySymbol = currency.symbol;
       var currencyCode = currency.code;
@@ -4166,6 +4184,10 @@ jQuery.noConflict();
       interval,
       intervalCount
     ) {
+      if (!hasFixedAmount(amount)) {
+        return l10n.noFixedPriceLabel;
+      }
+
       var formattedAmount = formatProductPrice(
         currencyFormatter,
         currencyKey,

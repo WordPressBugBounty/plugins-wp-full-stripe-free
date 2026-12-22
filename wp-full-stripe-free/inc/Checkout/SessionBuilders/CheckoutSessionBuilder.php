@@ -133,6 +133,7 @@ abstract class CheckoutSessionBuilder {
 		// a customer found by email (#791).
 		if ( $isCustomerIdConfigurable ) {
 			$sessionData['customer'] = $customerIdField->getValue();
+			$sessionData['metadata'][ Stripe::METADATA_KEY_CUSTOMER_FROM_SERVER ] = '1';
 		} else if ( $isEmailConfigurable ) {
 			$sessionData['customer_email'] = $emailField->getValue();
 		}

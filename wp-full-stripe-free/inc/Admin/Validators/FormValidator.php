@@ -20,6 +20,30 @@ abstract class FormValidator extends Validator {
     }
 
     /**
+     * Refuses the form for its first product without a fixed amount (#848).
+     *
+     * A price is Stripe's `unit_amount`: a JSON integer, or null when the price has no fixed amount. The platform
+     * passes Stripe's price objects through unchanged, and saved products only ever store that value, so a fixed
+     * amount is never a numeric string or a float here, nor anywhere else this plugin checks it with `is_int`.
+     *
+     * @param list<array{name: string, price: int|null}> $products
+     */
+    protected function validateFixedPrices( BindingResult $bindingResult, string $fieldName, array $products ): void {
+        foreach ( $products as $product ) {
+            if ( ! is_int( $product['price'] ) ) {
+                $error = sprintf(
+                    /* translators: Validation error when a selected Stripe price has no fixed amount. %s: product name */
+                    __( '“%s” has no fixed price in Stripe (for example, the customer chooses what to pay). Remove it and choose a price with a fixed amount.', 'wp-full-stripe-free' ),
+                    $product['name']
+                );
+                $bindingResult->addFieldError( $fieldName, $fieldName, $error );
+
+                return;
+            }
+        }
+    }
+
+    /**
      * @param BindingResult $bindingResult
      * @param $formModel Binder|FormModel
      */

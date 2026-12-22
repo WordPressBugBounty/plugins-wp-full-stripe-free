@@ -81,8 +81,8 @@ class PaymentReconciler {
 				new Stripe( Stripe::getStripeAuthenticationTokenByMode( $this->staticContext, $liveMode ), $this->loggerService ),
 				$paymentIntentId,
 				function ( $charge ) use ( $db, $paymentIntentId ) {
-					if ( ! is_null( $charge ) ) {
-						$db->recordChargeState( $paymentIntentId, $charge );
+					if ( ! is_null( $charge ) && ! $db->recordChargeState( $paymentIntentId, $charge ) ) {
+						$this->logger->error( __FUNCTION__, LatestCharge::describeUnapprovedCharge( $paymentIntentId, $charge ) );
 					}
 				}
 			);

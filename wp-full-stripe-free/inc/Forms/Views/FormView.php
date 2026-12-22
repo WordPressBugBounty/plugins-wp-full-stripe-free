@@ -143,7 +143,8 @@ abstract class FormView implements FormViewConstants {
 		$feeRecoveryLabel = isset( $feeRecovery[ Options::OPTION_FEE_RECOVERY_CURRENCY ] ) ? $this->formatFeeRecoveryLabel( $feeRecovery[ Options::OPTION_FEE_RECOVERY_CURRENCY ] ) : '';
 
 		$this->feeRecoveryAccepted = ControlUtils::createControl( $this->formHash, self::FIELD_FEE_RECOVERY_ACCEPTED, null, null, $feeRecoveryLabel, null );
-		$this->termsOfUseAccepted = ControlUtils::createControl( $this->formHash, self::FIELD_TERMS_OF_USE_ACCEPTED, null, null, $this->form->termsOfUseLabel, null );
+		// Filtered again here for labels saved before the admin save filtered them.
+		$this->termsOfUseAccepted = ControlUtils::createControl( $this->formHash, self::FIELD_TERMS_OF_USE_ACCEPTED, null, null, CustomFields::sanitizeHtmlContent( $this->form->termsOfUseLabel ), null );
 		$this->submitButton = ControlUtils::createControl( $this->formHash, FormViewConstants::BUTTON_SUBMIT, null, $this->getSubmitButtonCaptionForForm( $form ), null, null );
 
 		$this->coupon->setTooltip(

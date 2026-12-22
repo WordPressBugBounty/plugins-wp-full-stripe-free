@@ -17,6 +17,7 @@ trait InlineFormValidator {
 	 */
 	protected function validateInlineFields( $bindingResult, $formModelObject ) {
 		if ( $formModelObject instanceof InlineForm ) {
+			StoredFieldLengths::addErrors( $bindingResult, $formModelObject );
 			if ( empty( $formModelObject->getCardHolderName() ) ) {
 				$fieldName = FormModel::PARAM_WPFS_CARD_HOLDER_NAME;
 				$fieldId = Utils::generateFormElementId( $fieldName, $formModelObject->getFormHash() );

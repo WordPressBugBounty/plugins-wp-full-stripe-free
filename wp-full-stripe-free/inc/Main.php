@@ -26,6 +26,7 @@ use ThemeIsle\WPFullPay\Forms\Views\InlinePaymentFormView;
 use ThemeIsle\WPFullPay\Forms\Views\InlineSaveCardFormView;
 use ThemeIsle\WPFullPay\Forms\Views\InlineSubscriptionFormView;
 use ThemeIsle\WPFullPay\Forms\Views\SubscriptionFormView;
+use ThemeIsle\WPFullPay\Locale\Currencies;
 use ThemeIsle\WPFullPay\Logging\LoggerService;
 use ThemeIsle\WPFullPay\Logging\TrackingActivationEndpoint;
 use ThemeIsle\WPFullPay\Mailer\Mailer;
@@ -45,7 +46,7 @@ https://themeisle.com
 */
 
 class Main {
-	const VERSION = '8.6.2';
+	const VERSION = '8.6.3';
 	const REQUEST_PARAM_NAME_WPFS_RENDERED_FORMS = 'wpfs_rendered_forms';
 
 	const HANDLE_WP_FULL_STRIPE_JS = 'wp-full-stripe-js';
@@ -367,11 +368,7 @@ class Main {
 	function setup() {
 
 		$this->options = new Options();
-		$this->updateOptionDefaults();
-		if ( $this->options->getVersion() != self::VERSION ) {
-			$this->upgradeOptions();
-			Main::setup_db( false );
-		}
+		$this->upgrade();
 
 		$this->loggerService = new LoggerService( $this->options->get( Options::OPTION_LOG_LEVEL ), $this->options->get( Options::OPTION_LOG_TO_WEB_SERVER ) == 1 );
 		$this->logger = $this->loggerService->createAdminLogger( __CLASS__ );
@@ -396,6 +393,19 @@ class Main {
 		new Block();
 
 		do_action( 'fullstripe_setup_action' );
+	}
+
+	/**
+	 * Brings the site's options and tables up to this version. A site with no stored version is brought up too:
+	 * network activation gives a subsite tables but no options, and the defaults store this version (#836).
+	 */
+	public function upgrade(): void {
+		$storedVersion = $this->options->getVersion();
+		$this->updateOptionDefaults();
+		if ( $storedVersion != self::VERSION ) {
+			$this->upgradeOptions();
+			Main::setup_db( false );
+		}
 	}
 
 	protected function setupErrorHandlers() {
@@ -634,6 +644,12 @@ class Main {
 		$result = ConfigurableFormFields::generateFieldConfiguration(
 			ConfigurableFormFieldsFactory::createConfiguration( $formType )->getFields()
 		);
+		// The page's visitor writes its URL, so it never names the Stripe customer: anyone holding another customer's id
+		// would pay as that customer (#835). A filter may still set it on the server, which marks the session so that
+		// completing it may change the customer. A session created before this change doesn't change its customer.
+		if ( is_array( $urlParams ) ) {
+			unset( $urlParams[ ConfigurableFormFields::FIELD_CUSTOMER_ID ] );
+		}
 		$result = ConfigurableFormFields::addUrlParamsToConfiguration( $result, $urlParams );
 
 		try {
@@ -960,7 +976,8 @@ class Main {
 				],
 			],
 			'isAdmin' => current_user_can( 'administrator' ),
-			'isConnected' => Utils::isConnected()
+			'isConnected' => Utils::isConnected(),
+			'stripeMinimumChargeAmounts' => Currencies::getStripeMinimumChargeAmounts(),
 		];
 
 		$apiMode = $this->options->get( Options::OPTION_API_MODE );

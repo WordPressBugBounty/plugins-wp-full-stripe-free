@@ -43,11 +43,6 @@ class CheckoutSessionBuilderOneTimePayment extends CheckoutSessionBuilderProduct
 			if ( isset( $this->formModel->getForm()->companyName ) && ! empty( $this->formModel->getForm()->companyName ) ) {
 				$lineItem['price_data']['product_data']['description'] = $this->formModel->getForm()->companyName;
 			}
-
-			$imagesValueArray = $this->prepareImagesValueArray( $this->formModel->getForm() );
-			if ( count( $imagesValueArray ) > 0 ) {
-				$lineItem['images'] = $imagesValueArray;
-			}
 		}
 
 		$this->updateLineItemWithTax( $lineItem );
@@ -74,14 +69,5 @@ class CheckoutSessionBuilderOneTimePayment extends CheckoutSessionBuilderProduct
 		}
 
 		return $sessionData;
-	}
-
-	private function prepareImagesValueArray( $checkoutForm ) {
-		$imagesValue = [];
-		if ( ! empty( $checkoutForm->image ) ) {
-			array_push( $imagesValue, $checkoutForm->image );
-		}
-
-		return $imagesValue;
 	}
 }

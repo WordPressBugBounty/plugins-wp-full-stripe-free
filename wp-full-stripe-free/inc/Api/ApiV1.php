@@ -3,7 +3,6 @@
 namespace ThemeIsle\WPFullPay\Api;
 
 use ThemeIsle\WPFullPay\Context\StaticContextAddOn;
-use ThemeIsle\WPFullPay\Database;
 use ThemeIsle\WPFullPay\Locale\Currencies;
 use ThemeIsle\WPFullPay\Logging\LoggerAddOn;
 use ThemeIsle\WPFullPay\Logging\LoggerService;
@@ -19,8 +18,6 @@ class ApiV1 {
 
     protected static $instance;
 
-    /** @var Database */
-    private $db = null;
     /** @var Stripe */
     protected $stripe;
     /** @var Options */
@@ -37,7 +34,6 @@ class ApiV1 {
 
         $this->initStaticContext();
 
-        $this->db               = new Database();
         $this->stripe           = new Stripe( Stripe::getStripeAuthenticationToken($this->staticContext), $this->loggerService );
 
     }
@@ -137,20 +133,6 @@ class ApiV1 {
      */
     public static function getStripePlan( $planId ) {
         return self::getInstance()->stripe->retrievePlan( $planId );
-    }
-
-    /**
-     * @param $stripeCustomerId
-     * @param $stripeSubscriptionId
-     * @param $stripePlanId
-     *
-     * @throws \StripeWPFS\Stripe\Exception\ApiErrorException
-     */
-    public static function changeSubscriptionPlan( $stripeCustomerId, $stripeSubscriptionId, $stripePlanId ) {
-        $success = self::getInstance()->stripe->updateSubscriptionPlanAndQuantity( $stripeCustomerId, $stripeSubscriptionId, $stripePlanId );
-        if ( $success ) {
-            self::getInstance()->db->updateSubscriptionPlanByStripeSubscriptionId( $stripeSubscriptionId, $stripePlanId );
-        }
     }
 
     /**

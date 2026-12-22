@@ -106,6 +106,10 @@ class Menu {
 	const PARAM_NAME_REPORTS_START_DATE = 'wpfs-reports-filter-start-date';
 	const PARAM_NAME_REPORTS_END_DATE = 'wpfs-reports-filter-end-date';
 	const PARAM_NAME_REPORTS_CURRENCY = 'wpfs-reports-filter-currency';
+	const PARAM_NAME_REPORTS_FILTER_NONCE = 'wpfs-reports-filter-nonce';
+	const PARAM_NAME_FORMS_FILTER_NONCE = 'wpfs-forms-filter-nonce';
+	const NONCE_ACTION_REPORTS_FILTER = 'wpfs-reports-filter';
+	const NONCE_ACTION_FORMS_FILTER = 'wpfs-forms-filter';
 
 	const PARAM_VALUE_API_MODE_ALL = 'all';
 	const PARAM_VALUE_API_MODE_TEST = 'test';
@@ -372,6 +376,36 @@ class Menu {
 	private function addSubmenuPage( string $parentSlug, string $slug, string $callback, string $pageTitle, string $menuTitle ): void {
 		$hook = add_submenu_page( $parentSlug, $pageTitle, $menuTitle, $this->capability, $slug, [ $this, $callback ] );
 		add_action( 'admin_print_scripts-' . $hook, [ $this, 'fullstripe_admin_scripts' ] );
+	}
+
+	/**
+	 * The filter values a page's filter form posted, as text. A post without the form's nonce, such as one another
+	 * site makes the admin's browser send, sets no filter.
+	 *
+	 * @return array<string, string>
+	 */
+	private function postedFilters( string $nonceName, string $nonceAction ): array {
+		if ( ! isset( $_POST[ $nonceName ] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST[ $nonceName ] ) ), $nonceAction ) ) {
+			return [];
+		}
+
+		$filters = [];
+		foreach ( wp_unslash( $_POST ) as $name => $value ) {
+			if ( is_string( $value ) ) {
+				$filters[ $name ] = sanitize_text_field( $value );
+			}
+		}
+
+		return $filters;
+	}
+
+	/**
+	 * @return string|null The date, when it is one in the Y-m-d format a date input posts.
+	 */
+	private static function filterDate( ?string $date ): ?string {
+		$parsed = is_null( $date ) ? false : \DateTime::createFromFormat( '!Y-m-d', $date );
+
+		return false !== $parsed && $parsed->format( 'Y-m-d' ) === $date ? $date : null;
 	}
 
 	/**
@@ -1180,10 +1214,11 @@ class Menu {
 			return;
 		}
 
-		$rangeFilter = array_key_exists( self::PARAM_NAME_REPORTS_FILTER, $_POST ) ? $_POST[ self::PARAM_NAME_REPORTS_FILTER ] : self::PARAM_VALUE_RANGE_LAST_30_DAYS;
-		$currencyFilter = array_key_exists( self::PARAM_NAME_REPORTS_CURRENCY, $_POST ) ? $_POST[ self::PARAM_NAME_REPORTS_CURRENCY ] : $this->db->getMostUsedCurrency();
-		$startDate = array_key_exists( self::PARAM_NAME_REPORTS_START_DATE, $_POST ) ? $_POST[ self::PARAM_NAME_REPORTS_START_DATE ] : null;
-		$endDate = array_key_exists( self::PARAM_NAME_REPORTS_END_DATE, $_POST ) ? $_POST[ self::PARAM_NAME_REPORTS_END_DATE ] : null;
+		$filters = $this->postedFilters( self::PARAM_NAME_REPORTS_FILTER_NONCE, self::NONCE_ACTION_REPORTS_FILTER );
+		$rangeFilter = $filters[ self::PARAM_NAME_REPORTS_FILTER ] ?? self::PARAM_VALUE_RANGE_LAST_30_DAYS;
+		$currencyFilter = $filters[ self::PARAM_NAME_REPORTS_CURRENCY ] ?? $this->db->getMostUsedCurrency();
+		$startDate = self::filterDate( $filters[ self::PARAM_NAME_REPORTS_START_DATE ] ?? null );
+		$endDate = self::filterDate( $filters[ self::PARAM_NAME_REPORTS_END_DATE ] ?? null );
 
 		$options = $this->options->getSeveral( [ 
 			Options::OPTION_LAST_WEBHOOK_EVENT_LIVE,
@@ -2111,8 +2146,9 @@ class Menu {
 	function fullstripe_forms() {
 		$this->requireCapability();
 		// log the request
-		$textFilter = array_key_exists( self::PARAM_NAME_FORM_TEXT_FILTER, $_POST ) ? $_POST[ self::PARAM_NAME_FORM_TEXT_FILTER ] : null;
-		$modeFilter = array_key_exists( self::PARAM_NAME_FORM_MODE_FILTER, $_POST ) ? $_POST[ self::PARAM_NAME_FORM_MODE_FILTER ] : self::PARAM_VALUE_API_MODE_ALL;
+		$filters = $this->postedFilters( self::PARAM_NAME_FORMS_FILTER_NONCE, self::NONCE_ACTION_FORMS_FILTER );
+		$textFilter = $filters[ self::PARAM_NAME_FORM_TEXT_FILTER ] ?? null;
+		$modeFilter = $filters[ self::PARAM_NAME_FORM_MODE_FILTER ] ?? self::PARAM_VALUE_API_MODE_ALL;
 
 		$pageTitle =
 			/* translators: Page title of the "Manage forms" page  */

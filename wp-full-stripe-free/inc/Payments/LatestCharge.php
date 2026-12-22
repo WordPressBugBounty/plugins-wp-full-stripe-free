@@ -23,6 +23,25 @@ class LatestCharge {
 	}
 
 	/**
+	 * What the log tells the admin about a paid charge its payment was not marked paid by, as
+	 * Database::updatePaymentByCharge() refuses it.
+	 *
+	 * @param string $paymentIntentId
+	 * @param object{id: string, amount: int, currency: string} $charge
+	 *
+	 * @return string
+	 */
+	public static function describeUnapprovedCharge( $paymentIntentId, $charge ): string {
+		return sprintf(
+			'Charge %1$s of PaymentIntent %2$s is %3$d %4$s, which its payment did not approve: the PaymentIntent was repriced after the draft was saved. The payment is left unpaid.',
+			$charge->id,
+			$paymentIntentId,
+			$charge->amount,
+			$charge->currency
+		);
+	}
+
+	/**
 	 * @template T
 	 *
 	 * @param Database $db

@@ -17,7 +17,7 @@ trait FormViewCouponAddOn {
 		if ( $this->isPrefilledCouponPriced() && $couponFieldConfig->isConfigurable() && ! is_null( $couponFieldConfig->getValue() ) ) {
 			$couponCode = $couponFieldConfig->getValue();
 
-			$coupon = $this->retrievePrefilledCoupon( $couponCode );
+			list( $coupon, $couponName ) = $this->retrievePrefilledCoupon( $couponCode );
 			if ( ! is_null( $coupon ) ) {
 				$formType = Utils::getFormType( $this->form );
 				$formId = $this->form->name;
@@ -37,7 +37,7 @@ trait FormViewCouponAddOn {
 					$discountedPriceIds = Main::getInstance()->getDiscountedPriceIdsByCouponAndForm( $coupon, $formType, $formId );
 					$this->couponData = [
 						'id' => $coupon->id,
-						'name' => $couponCode,
+						'name' => $couponName,
 						'currency' => $coupon->currency,
 						'percent_off' => $coupon->percent_off,
 						'amount_off' => $coupon->amount_off,
@@ -69,20 +69,32 @@ trait FormViewCouponAddOn {
 	}
 
 	/**
-	 * The coupon a prefilled code names. Checkout applies only an active promotion code, so a Checkout
-	 * form is priced with nothing else.
+	 * The coupon a prefilled code names, and the code as Stripe has it, which the page shows and the form redeems:
+	 * the code typed in the URL may differ in case, or carry more than Stripe matched. An active promotion code is
+	 * looked up first, as for a coupon field. Checkout applies only an active promotion code, so a Checkout form is
+	 * priced with nothing else.
 	 *
 	 * @param string $couponCode
-	 * @return \StripeWPFS\Stripe\Coupon|null
+	 * @return array{0: \StripeWPFS\Stripe\Coupon|null, 1: string|null}
 	 */
 	private function retrievePrefilledCoupon( $couponCode ) {
-		if ( ! $this->isCheckoutForm() ) {
-			return $this->stripe->retrieveCouponByPromotionalCodeOrCouponCode( $couponCode );
+		$promotionCode = $this->stripe->retrieveActivePromotionCode( $couponCode );
+		if ( ! is_null( $promotionCode ) ) {
+			return [ $promotionCode->coupon, $promotionCode->code ];
+		}
+		if ( $this->isCheckoutForm() ) {
+			return [ null, null ];
 		}
 
-		$promotionCode = $this->stripe->retrieveActivePromotionCode( $couponCode );
+		try {
+			$coupon = $this->stripe->retrieveCoupon( $couponCode );
+		} catch ( \Exception $ex ) {
+			$this->logger->debug( __FUNCTION__, 'Cannot retrieve coupon: ' . $ex->getMessage() );
 
-		return is_null( $promotionCode ) ? null : $promotionCode->coupon;
+			return [ null, null ];
+		}
+
+		return [ $coupon, $coupon->id ];
 	}
 
 	/**

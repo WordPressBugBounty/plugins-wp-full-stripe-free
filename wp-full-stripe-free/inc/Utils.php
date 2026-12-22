@@ -760,7 +760,6 @@ class Utils {
         $nonceObject            = new \stdClass();
         $nonceObject->created   = time();
         $nonceObject->formHash  = $formModelObject->getFormHash();
-        $nonceObject->fieldHash = md5( json_encode( $formModelObject ) );
         $nonceObject->salt      = wp_generate_password( 16, false );
 
         return json_encode( $nonceObject );
@@ -791,18 +790,11 @@ class Utils {
     }
 
     /**
-     * @return string
-     * @throws \Exception
+     * The 32-byte key of the form nonce, derived from WordPress's nonce salt. WordPress replaces a missing or
+     * placeholder NONCE_KEY with a random salt it stores, so every site gets a key no one can guess.
      */
-    private static function getEncryptionKey() {
-        $desiredKeyLength = 32;
-        if ( strlen( NONCE_KEY ) == $desiredKeyLength ) {
-            return NONCE_KEY;
-        } elseif ( strlen( NONCE_KEY ) > $desiredKeyLength ) {
-            return substr( NONCE_KEY, 0, 32 );
-        } else {
-            throw new \Exception( 'WordPress Constant NONCE_KEY is too short' );
-        }
+    private static function getEncryptionKey(): string {
+        return hash_hmac( 'sha256', 'wpfs-form-nonce', wp_salt( 'nonce' ), true );
     }
 
     public static function decrypt( $secretMessage ) {
@@ -810,6 +802,11 @@ class Utils {
         $nonce            = mb_substr( $decodedMessage, 0, \Sodium\CRYPTO_SECRETBOX_NONCEBYTES, '8bit' );
         $encryptedMessage = mb_substr( $decodedMessage, \Sodium\CRYPTO_SECRETBOX_NONCEBYTES, null, '8bit' );
         $decryptedMessage = \Sodium\crypto_secretbox_open( $encryptedMessage, $nonce, self::getEncryptionKey() );
+        // A nonce issued before the update was sealed with the first 32 characters of NONCE_KEY. Nonces last 10
+        // minutes, so this fallback can go in the next release.
+        if ( ! $decryptedMessage && defined( 'NONCE_KEY' ) && strlen( NONCE_KEY ) >= 32 ) {
+            $decryptedMessage = \Sodium\crypto_secretbox_open( $encryptedMessage, $nonce, substr( NONCE_KEY, 0, 32 ) );
+        }
 
         return $decryptedMessage;
     }
@@ -951,8 +948,87 @@ class Utils {
         return $maximumPlanQuantity;
     }
 
+    /**
+     * A Stripe object's metadata as an array, whether Stripe's SDK or the platform returned the object.
+     *
+     * @param object $stripeObject
+     * @return array<string,mixed>
+     */
+    public static function getMetadataArray( $stripeObject ): array {
+        if ( ! isset( $stripeObject->metadata ) || empty( $stripeObject->metadata ) ) {
+            return [];
+        }
+        if ( is_array( $stripeObject->metadata ) ) {
+            return $stripeObject->metadata;
+        }
+
+        // Guard against json_decode returning null on unexpected metadata shapes/encoding issues,
+        // which would otherwise make a later $metadata[...] write fatal.
+        $decoded = json_decode( json_encode( $stripeObject->metadata ), true );
+
+        return is_array( $decoded ) ? $decoded : [];
+    }
+
+    /**
+     * Joins values into one metadata value, separated by `|`. A `|` or a backslash in a value is escaped with a backslash, so a
+     * separator the customer typed, as in an address line, stays in its value (#845). Readers tell such a value from one
+     * joined before escaping existed by FormModel::METADATA_KEY_ADDRESS_ESCAPED.
+     *
+     * @param array<int,string|null> $values
+     * @return string
+     */
+    public static function joinMetadataList( array $values ): string {
+        return implode(
+            '|',
+            array_map(
+                static function ( $value ) {
+                    return str_replace( [ '\\', '|' ], [ '\\\\', '\\|' ], (string) $value );
+                },
+                $values
+            )
+        );
+    }
+
+    /**
+     * Splits a value joinMetadataList() joined.
+     *
+     * @param string $value
+     * @param bool $isEscaped False for a value joined before escaping existed, which is split as it was then, keeping
+     *        its backslashes.
+     * @return list<string>
+     */
+    public static function splitMetadataList( string $value, bool $isEscaped ): array {
+        if ( ! $isEscaped ) {
+            return explode( '|', $value );
+        }
+
+        $values = [ '' ];
+        $last = 0;
+        $length = strlen( $value );
+        // Byte by byte: neither a backslash nor `|` occurs inside a multibyte UTF-8 character.
+        for ( $i = 0; $i < $length; $i++ ) {
+            if ( '\\' === $value[ $i ] && $i + 1 < $length ) {
+                $values[ $last ] .= $value[ ++$i ];
+            } elseif ( '|' === $value[ $i ] ) {
+                $values[ ++$last ] = '';
+            } else {
+                $values[ $last ] .= $value[ $i ];
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * Cuts a string to the given number of characters, as a database column counts them, never through a multibyte
+     * character: the database would refuse the rest of it.
+     *
+     * @param string $description
+     * @param int $length
+     * @return string
+     */
     public static function truncateString($description, int $length) {
-        return substr( $description,0, $length );
+        return mb_substr( (string) $description, 0, $length );
     }
 
     public static function boolToString($boolVal): string {
@@ -1023,6 +1099,31 @@ class Utils {
         }
 
         return isset( $price->product ) && is_object( $price->product ) && isset( $price->product->active ) && ! $price->product->active;
+    }
+
+    /**
+     * Whether the form shows the coupon field. A form without it takes no coupon, also one posted by hand (#838).
+     *
+     * @param object|null $form
+     *
+     * @return bool
+     */
+    public static function hasCouponField( $form ): bool {
+        return isset( $form->showCouponInput ) && 1 == $form->showCouponInput;
+    }
+
+    /**
+     * Whether the form collects the customer's tax ID, as it shows the tax ID fields. A form that doesn't takes no tax
+     * ID, also one posted by hand: Stripe Tax would reverse-charge a buyer with one (#838).
+     *
+     * @param object|null $form
+     *
+     * @return bool
+     */
+    public static function collectsCustomerTaxId( $form ): bool {
+        return isset( $form->vatRateType, $form->collectCustomerTaxId )
+            && Main::FIELD_VALUE_TAX_RATE_NO_TAX !== $form->vatRateType
+            && 1 == $form->collectCustomerTaxId;
     }
 
     public static function hasFeeRecovery( $form ): bool {

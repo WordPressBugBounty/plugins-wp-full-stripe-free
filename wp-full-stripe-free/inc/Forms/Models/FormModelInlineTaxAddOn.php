@@ -3,6 +3,7 @@
 namespace ThemeIsle\WPFullPay\Forms\Models;
 
 use ThemeIsle\WPFullPay\Forms\Views\FormViewInlineTaxAddOnConstants;
+use ThemeIsle\WPFullPay\Utils;
 
 trait FormModelInlineTaxAddOn
 {
@@ -29,6 +30,23 @@ trait FormModelInlineTaxAddOn
 		} else {
 			$this->taxState = $this->getSanitizedArrayParam($postData, FormViewInlineTaxAddOnConstants::FIELD_TAX_STATE);
 		}
+	}
+
+	/**
+	 * Drops the tax ID and business the request posted when its form doesn't collect tax IDs, as it shows no field
+	 * for them (#838). Run once binding knows the form, before its fields are validated.
+	 *
+	 * @return void
+	 */
+	public function dropUncollectedTaxId(): void
+	{
+		if (Utils::collectsCustomerTaxId($this->getForm())) {
+			return;
+		}
+		$this->buyingAsBusiness = 0;
+		$this->businessName = null;
+		$this->taxIdType = null;
+		$this->taxId = null;
 	}
 
 	/**

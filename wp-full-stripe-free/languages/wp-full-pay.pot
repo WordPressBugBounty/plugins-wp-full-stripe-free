@@ -2,44 +2,44 @@
 # This file is distributed under the same license as the WP Full Pay plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: WP Full Pay 8.6.2\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wp-full-pay\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
-"Language-Team: LANGUAGE <LL@li.org>\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-25T18:53:16+00:00\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"X-Generator: WP-CLI 2.12.0\n"
+"POT-Creation-Date: 2026-12-22T12:53:29+00:00\n"
+"Project-Id-Version: WP Full Pay 8.6.3\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wp-full-pay\n"
 "X-Domain: wp-full-stripe-free\n"
+"X-Generator: WP-CLI 3.0.1\n"
 
 #. Plugin Name of the plugin
-#: wp-full-stripe.php
+#: wp-full-stripe.php:4
 #: inc/Abilities.php:53
-#: inc/Admin/Admin.php:2507
+#: inc/Admin/Admin.php:2544
 #: templates/admin/partials/wpfs-admin-nav.php:14
 #: templates/admin/wpfs-wizard.php:9
 msgid "WP Full Pay"
 msgstr ""
 
 #. Plugin URI of the plugin
-#: wp-full-stripe.php
+#: wp-full-stripe.php:5
 msgid "https://paymentsplugin.com"
 msgstr ""
 
 #. Description of the plugin
-#: wp-full-stripe.php
+#: wp-full-stripe.php:6
 msgid "Use WP Full Pay to accept Stripe payments on your WordPress. Prebuilt forms to accept payments, donations and subscriptions."
 msgstr ""
 
 #. Author of the plugin
-#: wp-full-stripe.php
+#: wp-full-stripe.php:7
 msgid "Themeisle"
 msgstr ""
 
 #. Author URI of the plugin
-#: wp-full-stripe.php
+#: wp-full-stripe.php:9
 msgid "https://themeisle.com"
 msgstr ""
 
@@ -85,7 +85,7 @@ msgstr ""
 
 #. translators: Submenu title of the "Create form" page in WordPress admin
 #: inc/Abilities.php:171
-#: inc/Admin/Menu.php:296
+#: inc/Admin/Menu.php:300
 msgid "Create form"
 msgstr ""
 
@@ -172,7 +172,7 @@ msgstr ""
 #: templates/admin/partials/wpfs-transactions-subscription-templates.php:7
 #: templates/customer-portal/wpfs-customer-portal.php:69
 #: assets/js/wpfs-admin.js:87
-#: assets/js/wpfs-customer-portal.js:224
+#: assets/js/wpfs-customer-portal.js:329
 msgid "Cancel subscription"
 msgstr ""
 
@@ -235,7 +235,7 @@ msgstr ""
 #. translators: Error message displayed when a subscription is not found. p1: Subscription identifier
 #: inc/Abilities.php:764
 #: inc/Abilities.php:856
-#: inc/Stripe.php:3173
+#: inc/Stripe.php:3287
 #, php-format
 msgid "Subscription '%s' not found!"
 msgstr ""
@@ -292,15 +292,15 @@ msgstr ""
 msgid "The records could not be read."
 msgstr ""
 
-#: inc/Admin/Admin.php:209
+#: inc/Admin/Admin.php:210
 msgid "WP Full Pay is not fully configured. <b>Connect your Stripe account</b> to ensure you have access to all features and can continue to use the plugin."
 msgstr ""
 
-#: inc/Admin/Admin.php:211
+#: inc/Admin/Admin.php:212
 msgid "Connect with Stripe"
 msgstr ""
 
-#: inc/Admin/Admin.php:212
+#: inc/Admin/Admin.php:213
 #: templates/admin/partials/wpfs-settings-stripe-connection.php:23
 #: templates/admin/partials/wpfs-settings-stripe-connection.php:66
 #: templates/admin/partials/wpfs-settings-stripe-connection.php:139
@@ -310,720 +310,743 @@ msgstr ""
 msgid "Connect with"
 msgstr ""
 
-#: inc/Admin/Admin.php:215
+#: inc/Admin/Admin.php:216
 msgid "Learn More"
 msgstr ""
 
-#: inc/Admin/Admin.php:217
+#: inc/Admin/Admin.php:218
 #: templates/admin/partials/wpfs-transaction-volume-notice.php:60
 msgid "Dismiss this notice."
 msgstr ""
 
-#: inc/Admin/Admin.php:369
-#: inc/Admin/Admin.php:2461
-#: inc/Customer/Customer.php:1352
-#: inc/Customer/Customer.php:2160
-#: inc/Customer/Customer.php:2178
-#: inc/Customer/Customer.php:3315
-#: inc/Customer/Customer.php:3886
-#: inc/Customer/Customer.php:3934
-#: inc/Customer/Customer.php:4105
-#: inc/Customer/Customer.php:4224
-#: inc/Customer/Customer.php:4541
-#: inc/Customer/Customer.php:4561
-#: inc/Customer/Customer.php:5207
-#: inc/Customer/Customer.php:5228
-#: inc/Customer/Customer.php:5248
-#: inc/Customer/Customer.php:5275
-#: inc/Customer/Customer.php:5474
+#: inc/Admin/Admin.php:370
+#: inc/Admin/Admin.php:2480
+#: inc/Admin/Admin.php:2485
+#: inc/Customer/Customer.php:968
+#: inc/Customer/Customer.php:1696
+#: inc/Customer/Customer.php:1836
+#: inc/Customer/Customer.php:2666
+#: inc/Customer/Customer.php:2692
+#: inc/Customer/Customer.php:3901
+#: inc/Customer/Customer.php:4475
+#: inc/Customer/Customer.php:4523
+#: inc/Customer/Customer.php:4698
+#: inc/Customer/Customer.php:4753
+#: inc/Customer/Customer.php:4837
+#: inc/Customer/Customer.php:5201
+#: inc/Customer/Customer.php:5221
+#: inc/Customer/Customer.php:5872
+#: inc/Customer/Customer.php:5927
+#: inc/Customer/Customer.php:5972
+#: inc/Customer/Customer.php:5999
+#: inc/Customer/Customer.php:6219
 msgid "Invalid request"
 msgstr ""
 
 #. translators: The 'Authorized' payment status
-#: inc/Admin/Admin.php:386
+#: inc/Admin/Admin.php:387
 msgid "Authorized"
 msgstr ""
 
 #. translators: The 'Paid' payment status
 #. translators: The 'Paid' donation status
-#: inc/Admin/Admin.php:390
-#: inc/Admin/Admin.php:473
+#: inc/Admin/Admin.php:391
+#: inc/Admin/Admin.php:474
 msgid "Paid"
 msgstr ""
 
 #. translators: The 'Expired' payment status
-#: inc/Admin/Admin.php:394
+#: inc/Admin/Admin.php:395
 #: templates/admin/wpfs-settings-license.php:31
 msgid "Expired"
 msgstr ""
 
 #. translators: The 'Released' payment status
-#: inc/Admin/Admin.php:398
+#: inc/Admin/Admin.php:399
 msgid "Released"
 msgstr ""
 
 #. translators: The 'Refunded' payment status
 #. translators: The 'Refunded' donation status
-#: inc/Admin/Admin.php:402
-#: inc/Admin/Admin.php:477
+#: inc/Admin/Admin.php:403
+#: inc/Admin/Admin.php:478
 msgid "Refunded"
 msgstr ""
 
 #. translators: The 'Failed' payment status
 #. translators: Banner title of failed transaction
 #. translators: Banner title shown on the form when a Checkout payment failed
-#: inc/Admin/Admin.php:406
-#: inc/Checkout/CheckoutDonationChargeHandler.php:208
-#: inc/Checkout/CheckoutPaymentChargeHandler.php:318
-#: inc/Checkout/CheckoutSubmissionService.php:467
-#: inc/Checkout/CheckoutSubmissionService.php:997
-#: inc/Customer/Customer.php:905
-#: inc/Customer/Customer.php:1351
-#: inc/Customer/Customer.php:1449
-#: inc/Customer/Customer.php:2062
-#: inc/Customer/Customer.php:2159
-#: inc/Customer/Customer.php:2180
-#: inc/Customer/Customer.php:2624
-#: inc/Customer/Customer.php:2794
-#: inc/Customer/Customer.php:3313
-#: inc/Customer/Customer.php:3382
-#: inc/Customer/Customer.php:3430
-#: inc/Customer/Customer.php:5206
-#: inc/Customer/Customer.php:5227
-#: inc/Customer/Customer.php:5247
-#: inc/Customer/Customer.php:5274
-#: inc/Customer/Customer.php:5410
-#: inc/Customer/Customer.php:5419
-#: inc/Customer/Customer.php:5431
+#: inc/Admin/Admin.php:407
+#: inc/Checkout/CheckoutDonationChargeHandler.php:210
+#: inc/Checkout/CheckoutPaymentChargeHandler.php:293
+#: inc/Checkout/CheckoutPaymentChargeHandler.php:334
+#: inc/Checkout/CheckoutSubmissionService.php:518
+#: inc/Checkout/CheckoutSubmissionService.php:1057
+#: inc/Customer/Customer.php:967
+#: inc/Customer/Customer.php:998
+#: inc/Customer/Customer.php:1017
+#: inc/Customer/Customer.php:1065
+#: inc/Customer/Customer.php:1646
+#: inc/Customer/Customer.php:1695
+#: inc/Customer/Customer.php:1835
+#: inc/Customer/Customer.php:1965
+#: inc/Customer/Customer.php:2568
+#: inc/Customer/Customer.php:2665
+#: inc/Customer/Customer.php:2694
+#: inc/Customer/Customer.php:3163
+#: inc/Customer/Customer.php:3333
+#: inc/Customer/Customer.php:3899
+#: inc/Customer/Customer.php:3968
+#: inc/Customer/Customer.php:4016
+#: inc/Customer/Customer.php:5871
+#: inc/Customer/Customer.php:5926
+#: inc/Customer/Customer.php:5947
+#: inc/Customer/Customer.php:5971
+#: inc/Customer/Customer.php:5998
+#: inc/Customer/Customer.php:6116
+#: inc/Customer/Customer.php:6140
+#: inc/Customer/Customer.php:6152
 msgid "Failed"
 msgstr ""
 
 #. translators: The 'Pending' payment status
-#: inc/Admin/Admin.php:410
+#: inc/Admin/Admin.php:411
 msgid "Pending"
 msgstr ""
 
 #. translators: The 'Unknown' payment status
 #. translators: The 'Unknown' subscription status
 #. translators: The 'Unknown' donation status
-#: inc/Admin/Admin.php:414
-#: inc/Admin/Admin.php:445
-#: inc/Admin/Admin.php:481
+#: inc/Admin/Admin.php:415
+#: inc/Admin/Admin.php:446
+#: inc/Admin/Admin.php:482
 msgid "Unknown"
 msgstr ""
 
 #. translators: The 'Running' subscription status
 #. translators: The 'Running' donation status
-#: inc/Admin/Admin.php:429
-#: inc/Admin/Admin.php:469
+#: inc/Admin/Admin.php:430
+#: inc/Admin/Admin.php:470
 msgid "Running"
 msgstr ""
 
 #. translators: The 'Incomplete' subscription status
-#: inc/Admin/Admin.php:433
+#: inc/Admin/Admin.php:434
 msgid "Incomplete"
 msgstr ""
 
 #. translators: The 'Canceled' subscription status
-#: inc/Admin/Admin.php:437
+#: inc/Admin/Admin.php:438
 #: inc/CustomerPortal/ManagedSubscriptionEntry.php:172
 msgid "Canceled"
 msgstr ""
 
 #. translators: The 'Ended' subscription status
-#: inc/Admin/Admin.php:441
+#: inc/Admin/Admin.php:442
 msgid "Ended"
 msgstr ""
 
 #. translators: The 'Live' API mode status
-#: inc/Admin/Admin.php:495
-#: inc/Admin/Admin.php:508
-#: inc/Admin/Admin.php:892
-#: inc/Admin/Menu.php:2462
+#: inc/Admin/Admin.php:496
+#: inc/Admin/Admin.php:509
+#: inc/Admin/Admin.php:893
+#: inc/Admin/Menu.php:2498
 #: templates/admin/partials/wpfs-settings-stripe-connection.php:265
 #: templates/admin/partials/wpfs-transactions-donations.php:20
 #: templates/admin/partials/wpfs-transactions-payments.php:33
 #: templates/admin/partials/wpfs-transactions-saved-cards.php:20
 #: templates/admin/partials/wpfs-transactions-subscriptions.php:33
-#: templates/admin/wpfs-forms.php:26
+#: templates/admin/wpfs-forms.php:27
 msgid "Live"
 msgstr ""
 
 #. translators: The 'Test' API mode status
-#: inc/Admin/Admin.php:497
-#: inc/Admin/Admin.php:510
-#: inc/Admin/Admin.php:894
-#: inc/Admin/Menu.php:2462
+#: inc/Admin/Admin.php:498
+#: inc/Admin/Admin.php:511
+#: inc/Admin/Admin.php:895
+#: inc/Admin/Menu.php:2498
 #: templates/admin/partials/wpfs-settings-stripe-connection.php:259
 #: templates/admin/partials/wpfs-transactions-donations.php:21
 #: templates/admin/partials/wpfs-transactions-payments.php:34
 #: templates/admin/partials/wpfs-transactions-saved-cards.php:21
 #: templates/admin/partials/wpfs-transactions-subscriptions.php:34
-#: templates/admin/wpfs-forms.php:27
+#: templates/admin/wpfs-forms.php:28
 msgid "Test"
 msgstr ""
 
 #. translators: Success banner label after a payment form is saved
-#: inc/Admin/Admin.php:628
+#: inc/Admin/Admin.php:629
 msgid "Payment form saved"
 msgstr ""
 
 #. translators: Success banner label after a subscription form is saved
-#: inc/Admin/Admin.php:631
+#: inc/Admin/Admin.php:632
 msgid "Subscription form saved"
 msgstr ""
 
 #. translators: Success banner label after a donation form is saved
-#: inc/Admin/Admin.php:634
+#: inc/Admin/Admin.php:635
 msgid "Donation form saved"
 msgstr ""
 
 #. translators: Success banner label after a save card form is saved
-#: inc/Admin/Admin.php:637
+#: inc/Admin/Admin.php:638
 msgid "Save card form saved"
 msgstr ""
 
 #. translators: Error banner label after a payment form is saved. %s: error message
-#: inc/Admin/Admin.php:650
+#: inc/Admin/Admin.php:651
 #, php-format
 msgid "There was an error saving the payment form: %s"
 msgstr ""
 
 #. translators: Error banner label after a subscription form is saved. %s: error message
-#: inc/Admin/Admin.php:653
+#: inc/Admin/Admin.php:654
 #, php-format
 msgid "There was an error saving the subscription form: %s"
 msgstr ""
 
 #. translators: Error banner label after a donation form is saved. %s: error message
-#: inc/Admin/Admin.php:656
+#: inc/Admin/Admin.php:657
 #, php-format
 msgid "There was an error saving the donation form: %s"
 msgstr ""
 
 #. translators: Error banner label after a save card form is saved. %s: error message
-#: inc/Admin/Admin.php:659
+#: inc/Admin/Admin.php:660
 #, php-format
 msgid "There was an error saving the save card form: %s"
 msgstr ""
 
 #. translators: This label is displayed when a product has no name
-#: inc/Admin/Admin.php:708
+#: inc/Admin/Admin.php:709
 msgid "(Not available)"
 msgstr ""
 
 #. translators: Success banner label after a subscription is canceled
-#: inc/Admin/Admin.php:786
+#: inc/Admin/Admin.php:787
 msgid "Subscription canceled."
 msgstr ""
 
 #. translators: Error banner label after a subscription is canceled. %s: error message
-#: inc/Admin/Admin.php:791
+#: inc/Admin/Admin.php:792
 #, php-format
 msgid "There was an error canceling the subscription: %s"
 msgstr ""
 
 #. translators: Success banner label after a recurring donation is canceled
-#: inc/Admin/Admin.php:815
+#: inc/Admin/Admin.php:816
 msgid "Donation canceled."
 msgstr ""
 
 #. translators: Error banner label after a recurring donation is canceled. %s: error message
-#: inc/Admin/Admin.php:818
+#: inc/Admin/Admin.php:819
 #, php-format
 msgid "There was an error canceling the donation: %s"
 msgstr ""
 
 #. translators: Success banner label after a subscription is deleted
-#: inc/Admin/Admin.php:835
+#: inc/Admin/Admin.php:836
 msgid "Subscription deleted."
 msgstr ""
 
 #. translators: Error banner label after a subscription is deleted. %s: error message
-#: inc/Admin/Admin.php:838
+#: inc/Admin/Admin.php:839
 #, php-format
 msgid "There was an error deleting the subscription: %s"
 msgstr ""
 
 #. translators: Success banner label after a one-time payment is deleted
-#: inc/Admin/Admin.php:855
+#: inc/Admin/Admin.php:856
 msgid "Payment deleted."
 msgstr ""
 
 #. translators: Error banner label after a one-time payment is deleted. %s: error message
-#: inc/Admin/Admin.php:858
+#: inc/Admin/Admin.php:859
 #, php-format
 msgid "There was an error deleting the payment: %s"
 msgstr ""
 
 #. translators: Success banner label after a donaton is deleted
-#: inc/Admin/Admin.php:875
+#: inc/Admin/Admin.php:876
 msgid "Donation deleted."
 msgstr ""
 
 #. translators: Error banner label after a donaton is deleted. %s: error message
-#: inc/Admin/Admin.php:878
+#: inc/Admin/Admin.php:879
 #, php-format
 msgid "There was an error deleting the donation: %s"
 msgstr ""
 
 #. translators: Label for the credit or debit card payment method
-#: inc/Admin/Admin.php:962
+#: inc/Admin/Admin.php:963
 msgid "Credit or debit card"
 msgstr ""
 
 #. translators: Label for the alipay payment method
-#: inc/Admin/Admin.php:970
+#: inc/Admin/Admin.php:971
 msgid "AliPay"
 msgstr ""
 
 #. translators: Label for the amazonpay payment method
 #. translators: Label for the bancontact payment method
-#: inc/Admin/Admin.php:977
-#: inc/Admin/Admin.php:984
+#: inc/Admin/Admin.php:978
+#: inc/Admin/Admin.php:985
 msgid "Bancontact"
 msgstr ""
 
 #. translators: Label for the blik payment method
-#: inc/Admin/Admin.php:991
+#: inc/Admin/Admin.php:992
 msgid "BLIK"
 msgstr ""
 
 #. translators: Label for the cashapp payment method
-#: inc/Admin/Admin.php:998
+#: inc/Admin/Admin.php:999
 msgid "Cash App Pay"
 msgstr ""
 
 #. translators: Label for the eps payment method
-#: inc/Admin/Admin.php:1005
+#: inc/Admin/Admin.php:1006
 msgid "EPS"
 msgstr ""
 
 #. translators: Label for the GrabPay payment method
-#: inc/Admin/Admin.php:1012
+#: inc/Admin/Admin.php:1013
 msgid "GrabPay"
 msgstr ""
 
 #. translators: Label for the iDEAL payment method
-#: inc/Admin/Admin.php:1019
+#: inc/Admin/Admin.php:1020
 msgid "iDEAL"
 msgstr ""
 
 #. translators: Label for the klarna payment method
-#: inc/Admin/Admin.php:1026
+#: inc/Admin/Admin.php:1027
 msgid "Klarna"
 msgstr ""
 
 #. translators: Label for the eps payment method
-#: inc/Admin/Admin.php:1033
+#: inc/Admin/Admin.php:1034
 msgid "Link"
 msgstr ""
 
 #. translators: Label for the mobilepay payment method
-#: inc/Admin/Admin.php:1040
+#: inc/Admin/Admin.php:1041
 msgid "MobilePay"
 msgstr ""
 
 #. translators: Label for the przelewy24 payment method
-#: inc/Admin/Admin.php:1047
+#: inc/Admin/Admin.php:1048
 msgid "Przelewy24"
 msgstr ""
 
 #. translators: Label for the PayNow payment method
-#: inc/Admin/Admin.php:1054
+#: inc/Admin/Admin.php:1055
 msgid "PayNow"
 msgstr ""
 
 #. translators: Label for the revolut payment method
-#: inc/Admin/Admin.php:1061
+#: inc/Admin/Admin.php:1062
 msgid "Revolut Pay"
 msgstr ""
 
 #. translators: Label for the twint payment method
-#: inc/Admin/Admin.php:1068
+#: inc/Admin/Admin.php:1069
 msgid "TWINT"
 msgstr ""
 
 #. translators: Label for the wechat payment method
-#: inc/Admin/Admin.php:1075
+#: inc/Admin/Admin.php:1076
 msgid "WeChat Pay"
 msgstr ""
 
 #. translators: Success banner label for a successfully refunded payment
 #. translators: Banner message of a payment refunded, such as for a product removed from the form while the customer paid
-#: inc/Admin/Admin.php:1285
-#: inc/Checkout/CheckoutSubmissionService.php:468
-#: inc/Customer/Customer.php:2064
-#: inc/Customer/Customer.php:2248
+#: inc/Admin/Admin.php:1286
+#: inc/Checkout/CheckoutSubmissionService.php:519
+#: inc/Customer/Customer.php:2570
+#: inc/Customer/Customer.php:2768
 msgid "Payment refunded."
 msgstr ""
 
 #. translators: Error banner label for a payment that cannot be refunded. %s: error message
-#: inc/Admin/Admin.php:1288
+#: inc/Admin/Admin.php:1289
 #, php-format
 msgid "There was an error refunding the payment: %s"
 msgstr ""
 
 #. translators: Success banner label for a successfully refunded donation
-#: inc/Admin/Admin.php:1305
+#: inc/Admin/Admin.php:1306
 msgid "Donation refunded."
 msgstr ""
 
 #. translators: Error banner label for a donation that cannot be refunded. %s: error message
-#: inc/Admin/Admin.php:1308
+#: inc/Admin/Admin.php:1309
 #, php-format
 msgid "There was an error refunding the donation: %s"
 msgstr ""
 
 #. translators: Success banner label for an authorize & capture payment which has been captured successfully
-#: inc/Admin/Admin.php:1442
+#: inc/Admin/Admin.php:1443
 msgid "Payment captured."
 msgstr ""
 
 #. translators: Error banner label for an authorize & capture payment which cannot be captured. %s: error message
-#: inc/Admin/Admin.php:1445
+#: inc/Admin/Admin.php:1446
 #, php-format
 msgid "There was an error capturing the payment: %s"
 msgstr ""
 
-#: inc/Admin/Admin.php:1518
+#: inc/Admin/Admin.php:1519
 msgid "This payment is being updated. Try again in a moment."
 msgstr ""
 
 #. translators: Success banner label for successfully deleted save card record
-#: inc/Admin/Admin.php:1620
+#: inc/Admin/Admin.php:1621
 msgid "Saved card deleted."
 msgstr ""
 
 #. translators: Error banner label for save card record that cannot deleted. %s: error message
-#: inc/Admin/Admin.php:1623
+#: inc/Admin/Admin.php:1624
 #, php-format
 msgid "There was an error deleting the saved card: %s"
 msgstr ""
 
 #. translators: Success banner label for cloned form
-#: inc/Admin/Admin.php:1651
+#: inc/Admin/Admin.php:1652
 msgid "Form cloned."
 msgstr ""
 
 #. translators: Error banner label for a form that cannot be cloned. %s: error message
-#: inc/Admin/Admin.php:1656
+#: inc/Admin/Admin.php:1657
 #, php-format
 msgid "There was an error cloning the form: %s"
 msgstr ""
 
 #. translators: Success banner label for a deleted form
-#: inc/Admin/Admin.php:1676
+#: inc/Admin/Admin.php:1677
 msgid "Form deleted."
 msgstr ""
 
 #. translators: Error banner label for a form that cannot be deleted. %s: error message
-#: inc/Admin/Admin.php:1681
+#: inc/Admin/Admin.php:1682
 #, php-format
 msgid "There was an error deleting the form: %s"
 msgstr ""
 
 #. translators: Success banner label for saving the Stripe settings
-#: inc/Admin/Admin.php:1705
+#: inc/Admin/Admin.php:1706
 msgid "Stripe settings saved."
 msgstr ""
 
 #. translators: Error banner label for not being able to save the Stripe settings. %s: error message
-#: inc/Admin/Admin.php:1708
+#: inc/Admin/Admin.php:1709
 #, php-format
 msgid "There was an error saving Stripe settings: %s"
 msgstr ""
 
-#: inc/Admin/Admin.php:1723
+#: inc/Admin/Admin.php:1724
 #: inc/Admin/StripeConnect.php:737
 #: inc/Platform/SiteCredential.php:140
 msgid "Another change to this Stripe connection is in progress. Nothing was changed. Please try again in a moment."
 msgstr ""
 
 #. translators: Success banner label for clearing the Stripe settings
-#: inc/Admin/Admin.php:1733
+#: inc/Admin/Admin.php:1734
 msgid "Stripe settings cleared."
 msgstr ""
 
 #. translators: Success banner label for saving the Customer portal settings
-#: inc/Admin/Admin.php:1765
+#: inc/Admin/Admin.php:1766
 msgid "Customer portal settings saved"
 msgstr ""
 
 #. translators: Error banner label for not being able to save the Customer portal settings. %s: error message
-#: inc/Admin/Admin.php:1768
+#: inc/Admin/Admin.php:1769
 #, php-format
 msgid "There was an error saving Customer portal settings: %s"
 msgstr ""
 
 #. translators: Success banner label for saving the WordPress dashboard settings
-#: inc/Admin/Admin.php:1794
+#: inc/Admin/Admin.php:1795
 msgid "WordPress dashboard settings saved"
 msgstr ""
 
 #. translators: Error banner label for not being able to save the WordPress dashboard settings. %s: error message
-#: inc/Admin/Admin.php:1797
+#: inc/Admin/Admin.php:1798
 #, php-format
 msgid "There was an error saving WordPress dashboard settings: %s"
 msgstr ""
 
 #. translators: Success banner label for saving the Log settings
-#: inc/Admin/Admin.php:1819
+#: inc/Admin/Admin.php:1820
 msgid "Log settings saved"
 msgstr ""
 
 #. translators: Error banner label for not being able to save the Log settings. %s: error message
-#: inc/Admin/Admin.php:1822
+#: inc/Admin/Admin.php:1823
 #, php-format
 msgid "There was an error saving log settings: %s"
 msgstr ""
 
 #. translators: Success banner label for deleting the log entries
-#: inc/Admin/Admin.php:1837
+#: inc/Admin/Admin.php:1838
 msgid "Log entries deleted"
 msgstr ""
 
 #. translators: Error banner label for not being able to delete logs. %s: error message
-#: inc/Admin/Admin.php:1842
+#: inc/Admin/Admin.php:1843
 #, php-format
 msgid "There was an error emptying the log: %s"
 msgstr ""
 
 #. translators: Error banner label for not being able to toggle the license
-#: inc/Admin/Admin.php:1858
+#: inc/Admin/Admin.php:1859
 msgid "There was an error toggling the license."
 msgstr ""
 
 #. translators: Error banner label for not being able to toggle license. %s: error message
-#: inc/Admin/Admin.php:1870
+#: inc/Admin/Admin.php:1871
 #, php-format
 msgid "There was an error toggling the license: %s"
 msgstr ""
 
 #. translators: Success banner label for saving the security settings
-#: inc/Admin/Admin.php:1897
+#: inc/Admin/Admin.php:1898
 msgid "Security settings saved"
 msgstr ""
 
 #. translators: Error banner label for not being able to save the security settings. %s: error message
-#: inc/Admin/Admin.php:1900
+#: inc/Admin/Admin.php:1901
 #, php-format
 msgid "There was an error saving Security settings: %s"
 msgstr ""
 
 #. translators: Success banner label for saving the email notification settings
-#: inc/Admin/Admin.php:1936
+#: inc/Admin/Admin.php:1937
 msgid "Email notification options saved"
 msgstr ""
 
 #. translators: Error banner label for not being able to save the email notification settings. %s: error message
-#: inc/Admin/Admin.php:1939
+#: inc/Admin/Admin.php:1940
 #, php-format
 msgid "There was an error saving Email notification options: %s"
 msgstr ""
 
 #. translators: Success banner label for saving the email templates
-#: inc/Admin/Admin.php:1960
+#: inc/Admin/Admin.php:1961
 msgid "Email templates saved"
 msgstr ""
 
 #. translators: Error banner label for not being able to save the email templates. %s: error message
-#: inc/Admin/Admin.php:1963
+#: inc/Admin/Admin.php:1964
 #, php-format
 msgid "There was an error saving the email templates: %s"
 msgstr ""
 
 #. translators: Success banner label for saving the form options
-#: inc/Admin/Admin.php:1989
+#: inc/Admin/Admin.php:1990
 msgid "Form options saved"
 msgstr ""
 
 #. translators: Error banner label for not being able to save the form options. %s: error message
-#: inc/Admin/Admin.php:1992
+#: inc/Admin/Admin.php:1993
 #, php-format
 msgid "There was an error saving Forms settings: %s"
 msgstr ""
 
 #. translators: Success banner label for saving the form appearance settings
-#: inc/Admin/Admin.php:2013
+#: inc/Admin/Admin.php:2014
 msgid "Form appearance settings saved"
 msgstr ""
 
 #. translators: Error banner label for not being able to save the form appearance settings. %s: error message
-#: inc/Admin/Admin.php:2016
+#: inc/Admin/Admin.php:2017
 #, php-format
 msgid "There was an error saving Form appearance settings: %s"
 msgstr ""
 
 #. translators: Success banner label for creating a new form
-#: inc/Admin/Admin.php:2037
+#: inc/Admin/Admin.php:2038
 msgid "Form created. Redirecting to edit form."
 msgstr ""
 
 #. translators: Error banner label for not being able to create a new form. %s: error message
-#: inc/Admin/Admin.php:2042
+#: inc/Admin/Admin.php:2043
 #, php-format
 msgid "There was an error creating the form: %s"
 msgstr ""
 
 #. translators: Error message for not being able to fetch one-time products from Stripe. %s: error message
-#: inc/Admin/Admin.php:2076
+#: inc/Admin/Admin.php:2082
 #, php-format
 msgid "There was an error getting one-time products from Stripe: %s"
 msgstr ""
 
 #. translators: Error message for not being able to fetch tax rates from Stripe. %s: error message
-#: inc/Admin/Admin.php:2115
+#: inc/Admin/Admin.php:2121
 #, php-format
 msgid "There was an error getting tax rates from Stripe: %s"
 msgstr ""
 
 #. translators: Success banner label after the test email is sent
-#: inc/Admin/Admin.php:2131
+#: inc/Admin/Admin.php:2137
 msgid "Test email sent successfully."
 msgstr ""
 
 #. translators: Error message for not being able to send the test email. %s: error message
-#: inc/Admin/Admin.php:2135
+#: inc/Admin/Admin.php:2141
 #, php-format
 msgid "There was an error sending the test email: %s"
 msgstr ""
 
-#: inc/Admin/Admin.php:2186
+#: inc/Admin/Admin.php:2196
 msgid "Invalid data provided."
 msgstr ""
 
-#: inc/Admin/Admin.php:2192
+#: inc/Admin/Admin.php:2202
 msgid "Product name is required."
 msgstr ""
 
-#: inc/Admin/Admin.php:2193
+#: inc/Admin/Admin.php:2203
 msgid "Currency is required."
 msgstr ""
 
-#: inc/Admin/Admin.php:2194
+#: inc/Admin/Admin.php:2204
 msgid "Price is required and must be a number."
 msgstr ""
 
-#: inc/Admin/Admin.php:2206
+#: inc/Admin/Admin.php:2216
 msgid "Product created."
 msgstr ""
 
 #. translators: %s: error message
-#: inc/Admin/Admin.php:2211
+#: inc/Admin/Admin.php:2221
 #, php-format
 msgid "There was an error in creating the product: %s"
 msgstr ""
 
 #. translators: Error message for not being able to fetch recurring products from Stripe. %s: error message
-#: inc/Admin/Admin.php:2228
+#: inc/Admin/Admin.php:2238
 #, php-format
 msgid "There was an error getting recurring products from Stripe: %s"
 msgstr ""
 
 #. translators: Donation frequency 'daily' displayed in the donation list
-#: inc/Admin/Admin.php:2252
+#: inc/Admin/Admin.php:2262
 #: inc/Admin/Tables/DonationsTable.php:210
 msgid "daily"
 msgstr ""
 
 #. translators: Recurring pricing descriptor. p1: interval count
 #. translators: How often a subscription is charged, used in "Subscription will be charged every 3 months, for 12 occasions." %d: number of days between charges.
-#: inc/Admin/Admin.php:2257
-#: assets/js/wpfs.js:2820
-#, php-format,js-format
+#: inc/Admin/Admin.php:2267
+#: assets/js/wpfs.js:2830
+#, js-format,php-format
 msgid "every %d day"
 msgid_plural "every %d days"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: Donation frequency 'weekly' displayed in the donation list
-#: inc/Admin/Admin.php:2268
+#: inc/Admin/Admin.php:2278
 #: inc/Admin/Tables/DonationsTable.php:216
 msgid "weekly"
 msgstr ""
 
 #. translators: Recurring pricing descriptor. p1: interval count
 #. translators: How often a subscription is charged, used in "Subscription will be charged every 3 months, for 12 occasions." %d: number of weeks between charges.
-#: inc/Admin/Admin.php:2273
-#: assets/js/wpfs.js:2826
-#, php-format,js-format
+#: inc/Admin/Admin.php:2283
+#: assets/js/wpfs.js:2836
+#, js-format,php-format
 msgid "every %d week"
 msgid_plural "every %d weeks"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: Donation frequency 'monthly' displayed in the donation list
-#: inc/Admin/Admin.php:2284
+#: inc/Admin/Admin.php:2294
 #: inc/Admin/Tables/DonationsTable.php:222
 msgid "monthly"
 msgstr ""
 
 #. translators: Recurring pricing descriptor. p1: interval count
 #. translators: How often a subscription is charged, used in "Subscription will be charged every 3 months, for 12 occasions." %d: number of months between charges.
-#: inc/Admin/Admin.php:2289
-#: assets/js/wpfs.js:2832
-#, php-format,js-format
+#: inc/Admin/Admin.php:2299
+#: assets/js/wpfs.js:2842
+#, js-format,php-format
 msgid "every %d month"
 msgid_plural "every %d months"
 msgstr[0] ""
 msgstr[1] ""
 
-#: inc/Admin/Admin.php:2300
+#: inc/Admin/Admin.php:2310
 msgid "annually"
 msgstr ""
 
 #. translators: Recurring pricing descriptor. p1: interval count
 #. translators: How often a subscription is charged, used in "Subscription will be charged every 3 months, for 12 occasions." %d: number of years between charges.
-#: inc/Admin/Admin.php:2305
-#: assets/js/wpfs.js:2838
-#, php-format,js-format
+#: inc/Admin/Admin.php:2315
+#: assets/js/wpfs.js:2848
+#, js-format,php-format
 msgid "every %d year"
 msgid_plural "every %d years"
 msgstr[0] ""
 msgstr[1] ""
 
-#: inc/Admin/Admin.php:2507
+#. translators: Shown instead of the amount of a subscription whose Stripe price has no fixed amount
+#. translators: Shown instead of the amount of a Stripe price that has no fixed amount
+#: inc/Admin/Admin.php:2344
+#: inc/CustomerPortal/ManagedSubscriptionEntry.php:425
+#: assets/js/wpfs-admin.js:153
+msgid "No fixed price"
+msgstr ""
+
+#: inc/Admin/Admin.php:2544
 #: templates/forms/wpfs-form.php:405
 msgid "Test Mode"
 msgstr ""
 
 #. translators: Submenu title of the "Manage forms" page in WordPress admin
-#: inc/Admin/Admin.php:2517
-#: inc/Admin/Menu.php:290
+#: inc/Admin/Admin.php:2554
+#: inc/Admin/Menu.php:294
 msgid "Payment Forms"
 msgstr ""
 
 #. translators: Submenu title of the "Transactions" page in WordPress admin
 #. translators: Page title of the "Transactions" page
-#: inc/Admin/Admin.php:2521
-#: inc/Admin/Menu.php:284
-#: inc/Admin/Menu.php:1900
-#: inc/Admin/Menu.php:2449
+#: inc/Admin/Admin.php:2558
+#: inc/Admin/Menu.php:288
+#: inc/Admin/Menu.php:1935
+#: inc/Admin/Menu.php:2485
 msgid "Transactions"
 msgstr ""
 
 #. translators: Submenu title of the "Settings" page in WordPress admin
 #. translators: Page title of the "Settings" page in WordPress admin
 #. translators: Link label displayed on the Plugins page in WP admin
-#: inc/Admin/Admin.php:2525
-#: inc/Admin/Menu.php:308
-#: inc/Admin/Menu.php:1359
-#: inc/Admin/Menu.php:2457
-#: inc/Main.php:598
+#: inc/Admin/Admin.php:2562
+#: inc/Admin/Menu.php:312
+#: inc/Admin/Menu.php:1394
+#: inc/Admin/Menu.php:2493
+#: inc/Main.php:608
 msgid "Settings"
 msgstr ""
 
-#: inc/Admin/Admin.php:2572
+#: inc/Admin/Admin.php:2611
 #: inc/Admin/StripeAccessRevocation.php:161
 #: inc/Admin/StripeConnect.php:648
 msgid "You do not have sufficient permissions."
 msgstr ""
 
-#: inc/Admin/Admin.php:2576
+#: inc/Admin/Admin.php:2615
 #: inc/Admin/StripeAccessRevocation.php:165
 #: inc/Admin/StripeConnect.php:652
 msgid "Invalid nonce."
+msgstr ""
+
+#: inc/Admin/Admin.php:2623
+msgid "Changes are not saved in demo mode."
 msgstr ""
 
 #. translators: Error message for not being able to clone a form. %s: form name
@@ -1053,7 +1076,7 @@ msgstr ""
 #. translators: Label of the "Appearance" tab on "Edit form" pages
 #. translators: "Appearance" tab of the "Form settings" page
 #: inc/Admin/FormTabCreators/FormTabCreator.php:37
-#: inc/Admin/Menu.php:2047
+#: inc/Admin/Menu.php:2082
 msgid "Appearance"
 msgstr ""
 
@@ -1073,203 +1096,204 @@ msgid "Payment & Tax"
 msgstr ""
 
 #. translators: Browser page title of the "Transactions" page in WordPress admin
-#: inc/Admin/Menu.php:271
+#: inc/Admin/Menu.php:275
 msgid "Full Pay - Transactions"
 msgstr ""
 
 #. translators: Menu title of the plugin in WordPress admin
-#: inc/Admin/Menu.php:274
+#: inc/Admin/Menu.php:278
 msgid "Full Pay"
 msgstr ""
 
 #. translators: Browser page title of the "Manage forms" page in WordPress admin
-#: inc/Admin/Menu.php:288
+#: inc/Admin/Menu.php:292
 msgid "Full Pay - Manage forms"
 msgstr ""
 
 #. translators: Browser page title of the "Create form" page in WordPress admin
-#: inc/Admin/Menu.php:294
+#: inc/Admin/Menu.php:298
 msgid "Full Pay - Create form"
 msgstr ""
 
 #. translators: Browser page title of "Settings" page in WordPress admin
-#: inc/Admin/Menu.php:300
+#: inc/Admin/Menu.php:304
 msgid "Full Pay - Reports"
 msgstr ""
 
 #. translators: Submenu title of the "Settings" page in WordPress admin
 #. translators: Page title of the "Settings" page in WordPress admin
-#: inc/Admin/Menu.php:302
-#: inc/Admin/Menu.php:1172
-#: inc/Admin/Menu.php:2453
+#: inc/Admin/Menu.php:306
+#: inc/Admin/Menu.php:1206
+#: inc/Admin/Menu.php:2489
 msgid "Reports"
 msgstr ""
 
 #. translators: Browser page title of "Settings" page in WordPress admin
-#: inc/Admin/Menu.php:306
+#: inc/Admin/Menu.php:310
 msgid "Full Pay - Settings"
 msgstr ""
 
 #. translators: Browser page title of the "Configure Stripe account" page in WordPress admin
-#: inc/Admin/Menu.php:312
+#: inc/Admin/Menu.php:316
 msgid "Full Pay - Configure Stripe account"
 msgstr ""
 
 #. translators: Submenu title of the "Configure Stripe account" page in WordPress admin
-#: inc/Admin/Menu.php:314
+#: inc/Admin/Menu.php:318
 msgid "Stripe account"
 msgstr ""
 
 #. translators: Browser page title of the "Customize forms" page in WordPress admin
-#: inc/Admin/Menu.php:318
+#: inc/Admin/Menu.php:322
 msgid "Full Pay - Customize forms"
 msgstr ""
 
 #. translators: Submenu title of the "Customize forms" page in WordPress admin
 #. translators: Page title of the "Form settings" page
-#: inc/Admin/Menu.php:320
-#: inc/Admin/Menu.php:1266
-#: inc/Admin/Menu.php:2097
-#: inc/Admin/Menu.php:2445
+#: inc/Admin/Menu.php:324
+#: inc/Admin/Menu.php:1301
+#: inc/Admin/Menu.php:2132
+#: inc/Admin/Menu.php:2481
 msgid "Forms"
 msgstr ""
 
 #. translators: Browser page title of the "Email notifications" page in WordPress admin
-#: inc/Admin/Menu.php:324
+#: inc/Admin/Menu.php:328
 msgid "Full Pay - Email notifications"
 msgstr ""
 
 #. translators: Submenu title of the "Email notifications" page in WordPress admin
 #. translators: Page title of the "Email notifications" page
-#: inc/Admin/Menu.php:326
-#: inc/Admin/Menu.php:2019
+#: inc/Admin/Menu.php:330
+#: inc/Admin/Menu.php:2054
 msgid "Email notifications"
 msgstr ""
 
 #. translators: Browser page title of the "Security settings" page in WordPress admin
-#: inc/Admin/Menu.php:330
+#: inc/Admin/Menu.php:334
 msgid "Full Pay - Security settings"
 msgstr ""
 
 #. translators: Submenu title of the "Security settings" page in WordPress admin
-#: inc/Admin/Menu.php:332
-#: inc/Admin/Menu.php:1302
+#: inc/Admin/Menu.php:336
+#: inc/Admin/Menu.php:1337
 #: templates/admin/partials/wpfs-form-component-security-notice.php:5
 msgid "Security"
 msgstr ""
 
 #. translators: Browser page title of the "Customer portal" page in WordPress admin
-#: inc/Admin/Menu.php:336
+#: inc/Admin/Menu.php:340
 msgid "Full Pay - Customer portal"
 msgstr ""
 
 #. translators: Submenu title of the "Customer portal" page in WordPress admin
 #. translators: Form field label for the 'Secure Customer portal' checkbox of the form
-#: inc/Admin/Menu.php:338
+#: inc/Admin/Menu.php:342
 #: inc/Admin/Views/SecurityView.php:52
 msgid "Customer portal"
 msgstr ""
 
 #. translators: Browser page title of the "WordPress dashboard settings" page in WordPress admin
-#: inc/Admin/Menu.php:342
+#: inc/Admin/Menu.php:346
 msgid "Full Pay - WordPress dashboard settings"
 msgstr ""
 
 #. translators: Submenu title of the "WordPress dashboard settings" page in WordPress admin
-#: inc/Admin/Menu.php:344
+#: inc/Admin/Menu.php:348
 msgid "WordPress dashboard"
 msgstr ""
 
 #. translators: Browser page title of the "Error logging" settings page in WordPress admin
-#: inc/Admin/Menu.php:348
+#: inc/Admin/Menu.php:352
 msgid "Full Pay - Error logging"
 msgstr ""
 
 #. translators: Submenu title of the "Error logging" settings page in WordPress admin
-#: inc/Admin/Menu.php:350
+#: inc/Admin/Menu.php:354
 msgid "Error logging"
 msgstr ""
 
 #. translators: Browser page title of the "License" settings page in WordPress admin
-#: inc/Admin/Menu.php:354
+#: inc/Admin/Menu.php:358
 msgid "Full Pay - License"
 msgstr ""
 
 #. translators: Submenu title of the "License" settings page in WordPress admin
 #. translators: Page title of the "License" settings page in WordPress admin
-#: inc/Admin/Menu.php:356
-#: inc/Admin/Menu.php:1119
-#: inc/Admin/Menu.php:1338
+#: inc/Admin/Menu.php:360
+#: inc/Admin/Menu.php:1153
+#: inc/Admin/Menu.php:1373
 msgid "License"
 msgstr ""
 
 #. translators: Browser page title of the "Edit form" page in WordPress admin
-#: inc/Admin/Menu.php:360
+#: inc/Admin/Menu.php:364
 msgid "Full Pay - Edit form"
 msgstr ""
 
 #. translators: Submenu title of the "Edit form" page in WordPress admin
-#: inc/Admin/Menu.php:362
+#: inc/Admin/Menu.php:366
+#: templates/forms/wpfs-form-error.php:29
 #: src/index.js:273
 msgid "Edit form"
 msgstr ""
 
-#: inc/Admin/Menu.php:382
+#: inc/Admin/Menu.php:416
 msgid "You do not have sufficient permissions to access this page."
 msgstr ""
 
 #. translators: Link label which takes back to the "Settings" page
-#: inc/Admin/Menu.php:393
+#: inc/Admin/Menu.php:427
 msgid "Back to Settings"
 msgstr ""
 
 #. translators: Link label which takes back to the "Manage forms" page
-#: inc/Admin/Menu.php:404
+#: inc/Admin/Menu.php:438
 msgid "Back to Manage forms"
 msgstr ""
 
-#: inc/Admin/Menu.php:645
+#: inc/Admin/Menu.php:679
 msgid "Last event one second ago"
 msgstr ""
 
 #. translators: Singular and plural message for time number of seconds passed since the last webhook event p1: number of seconds
-#: inc/Admin/Menu.php:651
+#: inc/Admin/Menu.php:685
 #, php-format
 msgid "Last event %d second ago"
 msgid_plural "Last event %d seconds ago"
 msgstr[0] ""
 msgstr[1] ""
 
-#: inc/Admin/Menu.php:658
+#: inc/Admin/Menu.php:692
 msgid "Last event one minute ago"
 msgstr ""
 
 #. translators: Singular and plural message for time number of minutes passed since the last webhook event p1: number of minutes
-#: inc/Admin/Menu.php:664
+#: inc/Admin/Menu.php:698
 #, php-format
 msgid "Last event %d minute ago"
 msgid_plural "Last event %d minutes ago"
 msgstr[0] ""
 msgstr[1] ""
 
-#: inc/Admin/Menu.php:671
+#: inc/Admin/Menu.php:705
 msgid "Last event one hour ago"
 msgstr ""
 
 #. translators: Singular and plural message for time number of hours passed since the last webhook event p1: number of hours
-#: inc/Admin/Menu.php:677
+#: inc/Admin/Menu.php:711
 #, php-format
 msgid "Last event %d hour ago"
 msgid_plural "Last event %d hours ago"
 msgstr[0] ""
 msgstr[1] ""
 
-#: inc/Admin/Menu.php:684
+#: inc/Admin/Menu.php:718
 msgid "Last event one day ago"
 msgstr ""
 
 #. translators: Singular and plural message for time number of days passed since the last webhook event p1: number of days
-#: inc/Admin/Menu.php:690
+#: inc/Admin/Menu.php:724
 #, php-format
 msgid "Last event %d day ago"
 msgid_plural "Last event %d days ago"
@@ -1277,67 +1301,67 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: Message stating that this webhook URL haven't received any event yet
-#: inc/Admin/Menu.php:715
+#: inc/Admin/Menu.php:749
 msgid "Never received event"
 msgstr ""
 
 #. translators: Message stating that live webhooks notifications is not set up in Stripe
-#: inc/Admin/Menu.php:719
+#: inc/Admin/Menu.php:753
 msgid "Live webhook is not set up"
 msgstr ""
 
 #. translators: Message stating that test webhooks notifications is not set up in Stripe
-#: inc/Admin/Menu.php:723
+#: inc/Admin/Menu.php:757
 msgid "Test webhook is not set up"
 msgstr ""
 
 #. translators: Message stating that the live webhooks URL works properly, it's receiving events from Stripe
-#: inc/Admin/Menu.php:731
+#: inc/Admin/Menu.php:765
 msgid "Live webhook works properly"
 msgstr ""
 
 #. translators: Message stating that the test webhooks URL works properly, it's receiving events from Stripe
-#: inc/Admin/Menu.php:735
+#: inc/Admin/Menu.php:769
 msgid "Test webhook works properly"
 msgstr ""
 
 #. translators: Message stating that the live webhooks URL may not work properly
-#: inc/Admin/Menu.php:742
+#: inc/Admin/Menu.php:776
 msgid "Live webhook may not work properly"
 msgstr ""
 
 #. translators: Message stating that the test webhooks URL may not work properly
-#: inc/Admin/Menu.php:745
+#: inc/Admin/Menu.php:779
 msgid "Test webhook may not work properly"
 msgstr ""
 
 #. translators: Placeholder text for an API test secret key which is not entered yet
-#: inc/Admin/Menu.php:759
+#: inc/Admin/Menu.php:793
 msgid "Test secret key here"
 msgstr ""
 
 #. translators: Placeholder text for an API test publishable key which is not entered yet
-#: inc/Admin/Menu.php:762
+#: inc/Admin/Menu.php:796
 msgid "Test publishable key here"
 msgstr ""
 
 #. translators: Placeholder text for an API live secret key which is not entered yet
-#: inc/Admin/Menu.php:765
+#: inc/Admin/Menu.php:799
 msgid "Live secret key here"
 msgstr ""
 
 #. translators: Placeholder text for an API live publishable key which is not entered yet
-#: inc/Admin/Menu.php:768
+#: inc/Admin/Menu.php:802
 msgid "Live publishable key here"
 msgstr ""
 
 #. translators: "Connection" tab of the "Stripe settings" page
-#: inc/Admin/Menu.php:890
+#: inc/Admin/Menu.php:924
 msgid "Connection"
 msgstr ""
 
 #. translators: "Webhooks" tab of the "Form settings" page
-#: inc/Admin/Menu.php:896
+#: inc/Admin/Menu.php:930
 #: templates/admin/partials/wpfs-settings-stripe-webhooks.php:19
 #: templates/admin/partials/wpfs-settings-stripe-webhooks.php:39
 #: templates/admin/partials/wpfs-settings-stripe-webhooks.php:91
@@ -1346,243 +1370,243 @@ msgid "Webhooks"
 msgstr ""
 
 #. translators: Page title of the "Configure Stripe account" page in WordPress admin
-#: inc/Admin/Menu.php:925
+#: inc/Admin/Menu.php:959
 msgid "Configure Stripe account"
 msgstr ""
 
 #. translators: Page title of the "Security settings" page in WordPress admin
-#: inc/Admin/Menu.php:979
+#: inc/Admin/Menu.php:1013
 msgid "Security settings"
 msgstr ""
 
 #. translators: Page title of the "Customer portal settings" page in WordPress admin
-#: inc/Admin/Menu.php:1023
+#: inc/Admin/Menu.php:1057
 msgid "Customer portal settings"
 msgstr ""
 
 #. translators: Page title of the "WordPress dashboard settings" page in WordPress admin
-#: inc/Admin/Menu.php:1061
-#: inc/Admin/Menu.php:1314
+#: inc/Admin/Menu.php:1095
+#: inc/Admin/Menu.php:1349
 #: inc/Admin/Views/DonationFormView.php:122
 #: inc/Admin/Views/PaymentFormView.php:121
 #: templates/admin/partials/wpfs-form-component-subscription-plans.php:93
-#: templates/admin/wpfs-reports.php:52
+#: templates/admin/wpfs-reports.php:53
 msgid "Currency"
 msgstr ""
 
 #. translators: Page title of the Error logging" settings page in WordPress admin
-#: inc/Admin/Menu.php:1095
-#: inc/Admin/Menu.php:1326
+#: inc/Admin/Menu.php:1129
+#: inc/Admin/Menu.php:1361
 msgid "Error Logging"
 msgstr ""
 
 #. translators: Button label of the "Add form" button
-#: inc/Admin/Menu.php:1216
-#: inc/Admin/Menu.php:1905
-#: inc/Admin/Menu.php:2124
+#: inc/Admin/Menu.php:1251
+#: inc/Admin/Menu.php:1940
+#: inc/Admin/Menu.php:2160
 msgid "Add form"
 msgstr ""
 
-#: inc/Admin/Menu.php:1254
+#: inc/Admin/Menu.php:1289
 msgid "Stripe Account"
 msgstr ""
 
-#: inc/Admin/Menu.php:1255
+#: inc/Admin/Menu.php:1290
 msgid "Configure your Stripe API keys, and set up webhooks"
 msgstr ""
 
-#: inc/Admin/Menu.php:1258
-#: inc/Admin/Menu.php:1270
+#: inc/Admin/Menu.php:1293
+#: inc/Admin/Menu.php:1305
 msgid "Payment Setup"
 msgstr ""
 
-#: inc/Admin/Menu.php:1267
+#: inc/Admin/Menu.php:1302
 msgid "Set global settings & styles for your payment forms"
 msgstr ""
 
-#: inc/Admin/Menu.php:1278
+#: inc/Admin/Menu.php:1313
 msgid "Email Notifications"
 msgstr ""
 
-#: inc/Admin/Menu.php:1279
+#: inc/Admin/Menu.php:1314
 msgid "Customize and align your e-mails to your brand"
 msgstr ""
 
-#: inc/Admin/Menu.php:1282
-#: inc/Admin/Menu.php:1294
+#: inc/Admin/Menu.php:1317
+#: inc/Admin/Menu.php:1329
 msgid "Customer Experience"
 msgstr ""
 
-#: inc/Admin/Menu.php:1290
+#: inc/Admin/Menu.php:1325
 msgid "Customer Portal"
 msgstr ""
 
-#: inc/Admin/Menu.php:1291
+#: inc/Admin/Menu.php:1326
 msgid "Configure how your customers can manage their cards, subscriptions, and invoices"
 msgstr ""
 
-#: inc/Admin/Menu.php:1303
+#: inc/Admin/Menu.php:1338
 msgid "Keep your payment forms secure"
 msgstr ""
 
-#: inc/Admin/Menu.php:1306
-#: inc/Admin/Menu.php:1318
-#: inc/Admin/Menu.php:1330
-#: inc/Admin/Menu.php:1342
+#: inc/Admin/Menu.php:1341
+#: inc/Admin/Menu.php:1353
+#: inc/Admin/Menu.php:1365
+#: inc/Admin/Menu.php:1377
 msgid "Configuration"
 msgstr ""
 
-#: inc/Admin/Menu.php:1315
+#: inc/Admin/Menu.php:1350
 msgid "Set your currency format"
 msgstr ""
 
-#: inc/Admin/Menu.php:1327
+#: inc/Admin/Menu.php:1362
 msgid "Help the developers debug plugin issues"
 msgstr ""
 
-#: inc/Admin/Menu.php:1339
+#: inc/Admin/Menu.php:1374
 msgid "Enter or manage your license key to enable unlimited transactions without fees."
 msgstr ""
 
 #. translators: When was the last time this form was used? This is the label for 'never'
-#: inc/Admin/Menu.php:1383
+#: inc/Admin/Menu.php:1418
 msgid "Never"
 msgstr ""
 
 #. translators: %s is the number of payments
-#: inc/Admin/Menu.php:1795
+#: inc/Admin/Menu.php:1830
 #, php-format
 msgid "One-time payments %s"
 msgstr ""
 
 #. translators: %s is the number of payments
-#: inc/Admin/Menu.php:1803
+#: inc/Admin/Menu.php:1838
 #, php-format
 msgid "Subscriptions %s"
 msgstr ""
 
 #. translators: %s is the number of payments
-#: inc/Admin/Menu.php:1811
+#: inc/Admin/Menu.php:1846
 #, php-format
 msgid "Donations %s"
 msgstr ""
 
 #. translators: %s is the number of payments
-#: inc/Admin/Menu.php:1819
+#: inc/Admin/Menu.php:1854
 #, php-format
 msgid "Saved cards %s"
 msgstr ""
 
 #. translators: The "Options" tab of the "Email settings" page
 #. translators: "Options" tab of the "Form settings" page
-#: inc/Admin/Menu.php:1927
-#: inc/Admin/Menu.php:2041
+#: inc/Admin/Menu.php:1962
+#: inc/Admin/Menu.php:2076
 #: templates/admin/partials/wpfs-form-component-custom-fields.php:141
 msgid "Options"
 msgstr ""
 
 #. translators: The "Templates" tab of the "Email settings" page
-#: inc/Admin/Menu.php:1933
+#: inc/Admin/Menu.php:1968
 msgid "Templates"
 msgstr ""
 
 #. translators: Name of the one-time payment receipt email
 #. translators: Name of the email template that is used to send an email when a payment is made
-#: inc/Admin/Menu.php:1949
+#: inc/Admin/Menu.php:1984
 #: inc/Mailer/Mailer.php:166
 msgid "Payment receipt"
 msgstr ""
 
 #. translators: Name of the subscription receipt email
 #. translators: Name of the email template that is used to send an email when a subscription is started
-#: inc/Admin/Menu.php:1956
+#: inc/Admin/Menu.php:1991
 #: inc/Mailer/Mailer.php:190
 msgid "Subscription receipt"
 msgstr ""
 
 #. translators: Name of the email notification sent when a payment-in-installments subscription is ended
 #. translators: Name of the email template that is used to send an email when the plugin ends a subscription automatically
-#: inc/Admin/Menu.php:1963
+#: inc/Admin/Menu.php:1998
 #: inc/Mailer/Mailer.php:200
 msgid "Subscription ended"
 msgstr ""
 
 #. translators: Name of the donation receipt email
 #. translators: Name of the email template that is used to send an email when a donation is made
-#: inc/Admin/Menu.php:1970
+#: inc/Admin/Menu.php:2005
 #: inc/Mailer/Mailer.php:142
 msgid "Donation receipt"
 msgstr ""
 
 #. translators: Name of the email which is sent when customer information together with payment details are saved in Stripe
 #. translators: Name of the email template that is used to send an email when a card is saved
-#: inc/Admin/Menu.php:1977
+#: inc/Admin/Menu.php:2012
 #: inc/Mailer/Mailer.php:128
 msgid "Card saved"
 msgstr ""
 
 #. translators: Name of the email which is sent when customer initiates a login process to the Customer portal
-#: inc/Admin/Menu.php:1984
+#: inc/Admin/Menu.php:2019
 msgid "Customer portal login code"
 msgstr ""
 
 #. translators: Page title of the "Manage forms" page
-#: inc/Admin/Menu.php:2119
+#: inc/Admin/Menu.php:2155
 msgid "Manage forms"
 msgstr ""
 
 #. translators: Page title of the "Add new form" page
-#: inc/Admin/Menu.php:2151
+#: inc/Admin/Menu.php:2187
 msgid "Add new form"
 msgstr ""
 
 #. translators: Page title of the "Edit inline save card form" page
-#: inc/Admin/Menu.php:2172
+#: inc/Admin/Menu.php:2208
 msgid "Inline save card form"
 msgstr ""
 
 #. translators: Page title of the "Edit checkout save card form" page
-#: inc/Admin/Menu.php:2176
+#: inc/Admin/Menu.php:2212
 msgid "Checkout save card form"
 msgstr ""
 
 #. translators: Page title of the "Edit inline donation form" page
-#: inc/Admin/Menu.php:2180
+#: inc/Admin/Menu.php:2216
 msgid "Inline donation form"
 msgstr ""
 
 #. translators: Page title of the "Edit checkout donation form" page
-#: inc/Admin/Menu.php:2184
+#: inc/Admin/Menu.php:2220
 msgid "Checkout donation form"
 msgstr ""
 
 #. translators: Page title of the "Edit inline one-time payment form" page
-#: inc/Admin/Menu.php:2188
+#: inc/Admin/Menu.php:2224
 msgid "Inline one-time payment form"
 msgstr ""
 
 #. translators: Page title of the "Edit checkout one-time payment form" page
-#: inc/Admin/Menu.php:2192
+#: inc/Admin/Menu.php:2228
 msgid "Checkout one-time payment form"
 msgstr ""
 
 #. translators: Page title of the "Edit inline subscription form" page
-#: inc/Admin/Menu.php:2196
+#: inc/Admin/Menu.php:2232
 msgid "Inline subscription form"
 msgstr ""
 
 #. translators: Page title of the "Edit checkout subscription form" page
-#: inc/Admin/Menu.php:2200
+#: inc/Admin/Menu.php:2236
 msgid "Checkout subscription form"
 msgstr ""
 
 #. translators: Helper label describing how the {{amount}} placeholder token can be used for donation button labels
-#: inc/Admin/Menu.php:2362
+#: inc/Admin/Menu.php:2398
 msgid "Insert {{amount}} to display the donation amount on the button"
 msgstr ""
 
 #. translators: Helper label describing how the {{amount}} placeholder token can be used for payment button labels
-#: inc/Admin/Menu.php:2366
+#: inc/Admin/Menu.php:2402
 msgid "Insert {{amount}} to display the payment amount on the button"
 msgstr ""
 
@@ -1699,13 +1723,11 @@ msgstr ""
 msgid "Confirm with Stripe"
 msgstr ""
 
-#. translators: %s: Stripe account ID, e.g. acct_123
 #: inc/Admin/StripeConnect.php:621
 #, php-format
 msgid "This site uses Stripe account %s. Sign in to that account on Stripe. Can't sign in to it, or don't use it any more? Disconnect live mode, then connect the account you use."
 msgstr ""
 
-#. translators: %s: Stripe account ID, e.g. acct_123
 #: inc/Admin/StripeConnect.php:623
 #, php-format
 msgid "This site uses Stripe account %s in test mode. Sign in to that account on Stripe. Can't sign in to it, or don't use it any more? Disconnect test mode, then connect the account you use."
@@ -1719,13 +1741,11 @@ msgstr ""
 msgid "Disconnect test mode"
 msgstr ""
 
-#. translators: %1$s: Stripe account ID, e.g. acct_123. %2$s: the Disconnect button's label
 #: inc/Admin/StripeConnect.php:702
 #, php-format
 msgid "You signed in to a different Stripe account than the one this site uses (%1$s), so your connection was not confirmed. Nothing was changed. Click Confirm with Stripe and sign in to %1$s. If you can't, or you no longer use it, click %2$s, then connect the account you use."
 msgstr ""
 
-#. translators: %1$s: Stripe account ID, e.g. acct_123. %2$s: the Disconnect button's label
 #: inc/Admin/StripeConnect.php:704
 #, php-format
 msgid "You signed in to a different Stripe account than the one this site uses in test mode (%1$s), so your test connection was not confirmed. Nothing was changed. Click Confirm with Stripe and sign in to %1$s. If you can't, or you no longer use it, click %2$s, then connect the account you use."
@@ -1779,7 +1799,7 @@ msgstr ""
 #: inc/Admin/Views/CreateFormView.php:91
 #: inc/Forms/Models/DonationFormModel.php:156
 #: templates/admin/partials/wpfs-transactions-donations.php:73
-#: templates/admin/wpfs-forms.php:80
+#: templates/admin/wpfs-forms.php:81
 msgid "Donation"
 msgstr ""
 
@@ -1804,9 +1824,9 @@ msgstr ""
 #: templates/admin/partials/wpfs-form-component-custom-fields.php:18
 #: templates/admin/partials/wpfs-reports-donations.php:35
 #: templates/admin/partials/wpfs-reports-payments.php:71
-#: assets/js/wpfs-admin.js:6613
-#: assets/js/wpfs-admin.js:6680
-#: assets/js/wpfs-admin.js:6740
+#: assets/js/wpfs-admin.js:6635
+#: assets/js/wpfs-admin.js:6702
+#: assets/js/wpfs-admin.js:6762
 msgid "Date"
 msgstr ""
 
@@ -1835,8 +1855,8 @@ msgstr ""
 #: inc/Admin/Tables/OneTimePaymentsTable.php:153
 #: inc/Admin/Tables/SubscriptionsTable.php:140
 #: inc/Forms/Views/DonationFormView.php:308
-#: inc/Forms/Views/PaymentFormView.php:239
-#: inc/Forms/Views/PaymentFormView.php:320
+#: inc/Forms/Views/PaymentFormView.php:261
+#: inc/Forms/Views/PaymentFormView.php:342
 #: templates/admin/partials/wpfs-reports-donations.php:37
 #: templates/admin/partials/wpfs-reports-payments.php:74
 msgid "Amount"
@@ -1976,7 +1996,7 @@ msgstr ""
 #: inc/Admin/Tables/SubscriptionsTable.php:37
 #: inc/Admin/Views/CreateFormView.php:70
 #: templates/admin/partials/wpfs-transactions-subscriptions.php:77
-#: templates/admin/wpfs-forms.php:78
+#: templates/admin/wpfs-forms.php:79
 msgid "Subscription"
 msgstr ""
 
@@ -2054,14 +2074,14 @@ msgstr ""
 #. translators: Validation error message when the form open button label is empty
 #. translators: Validation error message when no form submit button label is entered
 #: inc/Admin/Validators/CheckoutFormValidator.php:26
-#: inc/Admin/Validators/FormValidator.php:149
+#: inc/Admin/Validators/FormValidator.php:173
 msgid "Please enter a button label"
 msgstr ""
 
 #. translators: Validation error message when the form open button label doesn't contain at least one character other than whitespace
 #. translators: Validation error message when the submit button label doesn't contain at least one non-whitespace character
 #: inc/Admin/Validators/CheckoutFormValidator.php:31
-#: inc/Admin/Validators/FormValidator.php:154
+#: inc/Admin/Validators/FormValidator.php:178
 msgid "The button label should contain at least one character other than whitespace"
 msgstr ""
 
@@ -2082,7 +2102,7 @@ msgstr ""
 #. translators: Create form validation error when no display name specified
 #. translators: Validation error message when the display name of the form is empty
 #: inc/Admin/Validators/CreateFormValidator.php:37
-#: inc/Admin/Validators/FormValidator.php:167
+#: inc/Admin/Validators/FormValidator.php:191
 msgid "Please enter a display name"
 msgstr ""
 
@@ -2090,7 +2110,7 @@ msgstr ""
 #. translators: Validation error message when the display name starts with a space
 #. translators: Field validation error in the 'Clone form' dialog when the display name is invalid
 #: inc/Admin/Validators/CreateFormValidator.php:41
-#: inc/Admin/Validators/FormValidator.php:172
+#: inc/Admin/Validators/FormValidator.php:196
 #: assets/js/wpfs-admin.js:30
 msgid "The display name may contain any characters but it shouldn't start with a space."
 msgstr ""
@@ -2104,7 +2124,7 @@ msgstr ""
 #. translators: Validation error message when the identifier of the form contains invalid characters
 #. translators: Field validation error in the 'Clone form' dialog when the identifier is invalid
 #: inc/Admin/Validators/CreateFormValidator.php:54
-#: inc/Admin/Validators/FormValidator.php:184
+#: inc/Admin/Validators/FormValidator.php:208
 #: assets/js/wpfs-admin.js:33
 msgid "The identifier may contain only alphanumeric characters, dashes, and underscores."
 msgstr ""
@@ -2201,106 +2221,112 @@ msgstr ""
 msgid "Please select how the payment details should be displayed by default"
 msgstr ""
 
-#: inc/Admin/Validators/FormValidator.php:31
+#. translators: Validation error when a selected Stripe price has no fixed amount. %s: product name
+#: inc/Admin/Validators/FormValidator.php:36
+#, php-format
+msgid "“%s” has no fixed price in Stripe (for example, the customer chooses what to pay). Remove it and choose a price with a fixed amount."
+msgstr ""
+
+#: inc/Admin/Validators/FormValidator.php:55
 msgid "Please enter a label for the terms of service input field"
 msgstr ""
 
-#: inc/Admin/Validators/FormValidator.php:38
+#: inc/Admin/Validators/FormValidator.php:62
 msgid "Please enter an error message that's displayed when the terms of service field is empty"
 msgstr ""
 
 #. translators: Validation error message when the webhook is not a valid JSON string
-#: inc/Admin/Validators/FormValidator.php:59
+#: inc/Admin/Validators/FormValidator.php:83
 msgid "The webhook is not a valid JSON string"
 msgstr ""
 
 #. translators: Validation error message when the webhook URL is not a valid URL
-#: inc/Admin/Validators/FormValidator.php:65
+#: inc/Admin/Validators/FormValidator.php:89
 msgid "The webhook URL is not a valid URL"
 msgstr ""
 
 #. translators: Validation error message when the webhook headers are missing
-#: inc/Admin/Validators/FormValidator.php:72
+#: inc/Admin/Validators/FormValidator.php:96
 msgid "The webhook headers are missing"
 msgstr ""
 
 #. translators: Validation error message when the webhook headers are not an array
-#: inc/Admin/Validators/FormValidator.php:76
+#: inc/Admin/Validators/FormValidator.php:100
 msgid "The webhook headers should be an array"
 msgstr ""
 
 #. translators: Validation error message when the webhook header key is not a string
-#: inc/Admin/Validators/FormValidator.php:82
+#: inc/Admin/Validators/FormValidator.php:106
 msgid "The webhook header key should be a string"
 msgstr ""
 
 #. translators: Validation error message when the webhook header value is not a string
-#: inc/Admin/Validators/FormValidator.php:88
+#: inc/Admin/Validators/FormValidator.php:112
 msgid "The webhook header value should be a string"
 msgstr ""
 
-#: inc/Admin/Validators/FormValidator.php:110
+#: inc/Admin/Validators/FormValidator.php:134
 msgid "Please select whether the form should inherit global locale settings (General tab)"
 msgstr ""
 
-#: inc/Admin/Validators/FormValidator.php:116
+#: inc/Admin/Validators/FormValidator.php:140
 msgid "Please select the decimal separator (General tab)"
 msgstr ""
 
-#: inc/Admin/Validators/FormValidator.php:122
+#: inc/Admin/Validators/FormValidator.php:146
 msgid "Please select whether currency symbols or codes should be displayed (General tab)"
 msgstr ""
 
-#: inc/Admin/Validators/FormValidator.php:128
+#: inc/Admin/Validators/FormValidator.php:152
 msgid "Please select whether the currency symbol should be displayed on the left or right (General tab)"
 msgstr ""
 
-#: inc/Admin/Validators/FormValidator.php:134
+#: inc/Admin/Validators/FormValidator.php:158
 msgid "Please select whether space should be inserted between the currency symbol and amount (General tab)"
 msgstr ""
 
 #. translators: Validation error message when the identifier of the form is empty
-#: inc/Admin/Validators/FormValidator.php:179
+#: inc/Admin/Validators/FormValidator.php:203
 msgid "Please enter the form identifier"
 msgstr ""
 
-#: inc/Admin/Validators/FormValidator.php:200
+#: inc/Admin/Validators/FormValidator.php:224
 msgid "Please decide what should happen after a successful payment (General tab)"
 msgstr ""
 
-#: inc/Admin/Validators/FormValidator.php:209
+#: inc/Admin/Validators/FormValidator.php:233
 msgid "Please enter an URL"
 msgstr ""
 
-#: inc/Admin/Validators/FormValidator.php:213
+#: inc/Admin/Validators/FormValidator.php:237
 msgid "Please enter a valid URL"
 msgstr ""
 
-#: inc/Admin/Validators/FormValidator.php:231
+#: inc/Admin/Validators/FormValidator.php:255
 msgid "Please select if the Fee Recovery should be enabled."
 msgstr ""
 
-#: inc/Admin/Validators/FormValidator.php:237
+#: inc/Admin/Validators/FormValidator.php:261
 msgid "Please select the Fee Opt-in method."
 msgstr ""
 
-#: inc/Admin/Validators/FormValidator.php:243
+#: inc/Admin/Validators/FormValidator.php:267
 msgid "Please enter the Fee Opt-in message."
 msgstr ""
 
-#: inc/Admin/Validators/FormValidator.php:250
+#: inc/Admin/Validators/FormValidator.php:274
 msgid "Please enter the Fee Recovery percentage."
 msgstr ""
 
-#: inc/Admin/Validators/FormValidator.php:254
+#: inc/Admin/Validators/FormValidator.php:278
 msgid "Please enter a numeric value for the Fee Recovery percentage."
 msgstr ""
 
-#: inc/Admin/Validators/FormValidator.php:262
+#: inc/Admin/Validators/FormValidator.php:286
 msgid "Please enter a valid additional fee amount for the Fee Recovery."
 msgstr ""
 
-#: inc/Admin/Validators/FormValidator.php:266
+#: inc/Admin/Validators/FormValidator.php:290
 msgid "Please enter a valid number for the additional fee used in Fee Recovery."
 msgstr ""
 
@@ -2359,36 +2385,36 @@ msgid "Please select if the Stripe Customer Portal should be enabled."
 msgstr ""
 
 #: inc/Admin/Validators/PaymentFormValidator.php:46
-#: inc/Admin/Validators/PaymentFormValidator.php:115
+#: inc/Admin/Validators/PaymentFormValidator.php:116
 msgid "Please select a payment type (Payment tab)"
 msgstr ""
 
 #. translators: This error message is displayed when the payment form's minimum payment amount is larger than the lowest product price
-#: inc/Admin/Validators/PaymentFormValidator.php:97
+#: inc/Admin/Validators/PaymentFormValidator.php:98
 #, php-format
 msgid "The product price of %1$s is lower than the minimum payment amount of %2$s."
 msgstr ""
 
-#: inc/Admin/Validators/PaymentFormValidator.php:129
+#: inc/Admin/Validators/PaymentFormValidator.php:130
 msgid "Please select at least one product"
 msgstr ""
 
 #. translators: Validation error message when no product selector style selected, such as radio button list, or dropdown
-#: inc/Admin/Validators/PaymentFormValidator.php:150
+#: inc/Admin/Validators/PaymentFormValidator.php:153
 msgid "Please select a product selector style (Appearance tab)"
 msgstr ""
 
-#: inc/Admin/Validators/PaymentFormValidator.php:164
-#: inc/Admin/Validators/SubscriptionFormValidator.php:121
+#: inc/Admin/Validators/PaymentFormValidator.php:167
+#: inc/Admin/Validators/SubscriptionFormValidator.php:132
 msgid "Please select whether the coupon field should be displayed (Layout tab)"
 msgstr ""
 
-#: inc/Admin/Validators/PaymentFormValidator.php:178
+#: inc/Admin/Validators/PaymentFormValidator.php:181
 msgid "Please select whether invoice should be generated (Payment tab)"
 msgstr ""
 
-#: inc/Admin/Validators/PaymentFormValidator.php:195
-#: inc/Admin/Validators/SubscriptionFormValidator.php:138
+#: inc/Admin/Validators/PaymentFormValidator.php:198
+#: inc/Admin/Validators/SubscriptionFormValidator.php:149
 msgid "Please select how the payment details should be displayed."
 msgstr ""
 
@@ -2428,22 +2454,22 @@ msgid "Please select at least one plan"
 msgstr ""
 
 #. translators: Validation error message when subscriptions can be purchased in bulk but no minimum quantity is entered
-#: inc/Admin/Validators/SubscriptionFormValidator.php:65
+#: inc/Admin/Validators/SubscriptionFormValidator.php:76
 msgid "Please enter the minimum subscription quantity or zero"
 msgstr ""
 
 #. translators: Validation error message when subscriptions can be purchased in bulk but no maximum quantity is entered
-#: inc/Admin/Validators/SubscriptionFormValidator.php:77
+#: inc/Admin/Validators/SubscriptionFormValidator.php:88
 msgid "Please enter the maximum subscription quantity or zero"
 msgstr ""
 
 #. translators: Validation error message when subscriptions can be purchased in bulk but maximum quantity is less than maximum quantity
-#: inc/Admin/Validators/SubscriptionFormValidator.php:86
+#: inc/Admin/Validators/SubscriptionFormValidator.php:97
 msgid "Please enter a lower value for minimum subscription quantity"
 msgstr ""
 
 #. translators: Validation error message when no plan selector style selected, such as radio button list, dropdown, etc
-#: inc/Admin/Validators/SubscriptionFormValidator.php:107
+#: inc/Admin/Validators/SubscriptionFormValidator.php:118
 msgid "Please select a plan selector style (Appearance tab)"
 msgstr ""
 
@@ -2574,7 +2600,7 @@ msgstr ""
 
 #. translators: One-time payment form type
 #: inc/Admin/Views/CreateFormView.php:49
-#: templates/admin/wpfs-forms.php:76
+#: templates/admin/wpfs-forms.php:77
 msgid "One-time payment"
 msgstr ""
 
@@ -2597,7 +2623,7 @@ msgstr ""
 #. translators: Default payment button label on inline save card forms
 #: inc/Admin/Views/CreateFormView.php:112
 #: inc/Utils.php:537
-#: templates/admin/wpfs-forms.php:82
+#: templates/admin/wpfs-forms.php:83
 msgid "Save card"
 msgstr ""
 
@@ -2613,7 +2639,7 @@ msgstr ""
 
 #. translators: Inline layout type on the Create form page
 #: inc/Admin/Views/CreateFormView.php:141
-#: templates/admin/wpfs-forms.php:86
+#: templates/admin/wpfs-forms.php:87
 msgid "Inline"
 msgstr ""
 
@@ -2624,7 +2650,7 @@ msgstr ""
 
 #. translators: Checkout layout type on the Create form page
 #: inc/Admin/Views/CreateFormView.php:159
-#: templates/admin/wpfs-forms.php:88
+#: templates/admin/wpfs-forms.php:89
 msgid "Checkout"
 msgstr ""
 
@@ -2740,7 +2766,7 @@ msgstr ""
 #. translators: Label for the button which opens the "Add amount" dialog
 #. translators: Title of the 'Add suggested donation amount' dialog
 #: inc/Admin/Views/DonationFormView.php:135
-#: assets/js/wpfs-admin.js:165
+#: assets/js/wpfs-admin.js:168
 msgid "Add suggested donation amount"
 msgstr ""
 
@@ -2897,7 +2923,7 @@ msgstr ""
 
 #. translators: Form field label for billing address
 #: inc/Admin/Views/FormView.php:180
-#: inc/Forms/Views/FormView.php:592
+#: inc/Forms/Views/FormView.php:593
 #: templates/admin/partials/wpfs-transactions-donations.php:142
 #: templates/admin/partials/wpfs-transactions-payments.php:155
 #: templates/admin/partials/wpfs-transactions-saved-cards.php:110
@@ -2915,7 +2941,7 @@ msgstr ""
 
 #. translators: Form field label for shipping address
 #: inc/Admin/Views/FormView.php:197
-#: inc/Forms/Views/FormView.php:601
+#: inc/Forms/Views/FormView.php:602
 #: templates/admin/partials/wpfs-transactions-donations.php:166
 #: templates/admin/partials/wpfs-transactions-payments.php:179
 #: templates/admin/partials/wpfs-transactions-saved-cards.php:134
@@ -3061,7 +3087,7 @@ msgstr ""
 #: templates/admin/partials/wpfs-edit-form-inline-donation.php:53
 #: templates/admin/partials/wpfs-edit-form-inline-payment.php:181
 #: templates/admin/partials/wpfs-edit-form-inline-subscription.php:50
-#: assets/js/wpfs.js:233
+#: assets/js/wpfs.js:239
 msgid "Fee Recovery"
 msgstr ""
 
@@ -3102,7 +3128,7 @@ msgstr ""
 #. translators: Default label of coupon line items
 #: inc/Admin/Views/FormViewCouponAddOn.php:21
 #: inc/Forms/Views/FormView.php:138
-#: assets/js/wpfs.js:230
+#: assets/js/wpfs.js:236
 msgid "Coupon"
 msgstr ""
 
@@ -3313,93 +3339,99 @@ msgid "MAX"
 msgstr ""
 
 #. translators: Banner message when a Checkout donation can't be completed because Stripe data is missing
-#: inc/Checkout/CheckoutDonationChargeHandler.php:212
+#: inc/Checkout/CheckoutDonationChargeHandler.php:214
 msgid "Cannot complete donation: missing Stripe customer / payment details."
 msgstr ""
 
 #. translators: Banner title of successful transaction
-#: inc/Checkout/CheckoutDonationChargeHandler.php:276
-#: inc/Checkout/CheckoutPaymentChargeHandler.php:252
-#: inc/Checkout/CheckoutPaymentChargeHandler.php:308
-#: inc/Checkout/CheckoutPaymentChargeHandler.php:382
-#: inc/Checkout/CheckoutSubmissionService.php:975
-#: inc/Checkout/CheckoutSubscriptionChargeHandler.php:407
-#: inc/Customer/Customer.php:414
-#: inc/Customer/Customer.php:842
-#: inc/Customer/Customer.php:895
-#: inc/Customer/Customer.php:1441
-#: inc/Customer/Customer.php:2412
-#: inc/Customer/Customer.php:2781
-#: inc/Customer/Customer.php:3372
-#: inc/Customer/Customer.php:3420
-#: inc/Customer/Customer.php:3452
-#: inc/Customer/Customer.php:5402
+#: inc/Checkout/CheckoutDonationChargeHandler.php:280
+#: inc/Checkout/CheckoutPaymentChargeHandler.php:257
+#: inc/Checkout/CheckoutPaymentChargeHandler.php:324
+#: inc/Checkout/CheckoutPaymentChargeHandler.php:400
+#: inc/Checkout/CheckoutSubmissionService.php:1035
+#: inc/Checkout/CheckoutSubscriptionChargeHandler.php:420
+#: inc/Customer/Customer.php:438
+#: inc/Customer/Customer.php:1146
+#: inc/Customer/Customer.php:1709
+#: inc/Customer/Customer.php:1957
+#: inc/Customer/Customer.php:2947
+#: inc/Customer/Customer.php:3320
+#: inc/Customer/Customer.php:3958
+#: inc/Customer/Customer.php:4006
+#: inc/Customer/Customer.php:4038
+#: inc/Customer/Customer.php:6108
 msgid "Success"
 msgstr ""
 
 #. translators: Banner message of successful payment
-#: inc/Checkout/CheckoutDonationChargeHandler.php:278
-#: inc/Customer/Customer.php:1443
-#: inc/Customer/Customer.php:5404
+#: inc/Checkout/CheckoutDonationChargeHandler.php:282
+#: inc/Customer/Customer.php:1711
+#: inc/Customer/Customer.php:1959
+#: inc/Customer/Customer.php:6110
 msgid "Donation Successful!"
 msgstr ""
 
 #. translators: Banner message of successful payment
-#: inc/Checkout/CheckoutPaymentChargeHandler.php:256
-#: inc/Checkout/CheckoutPaymentChargeHandler.php:386
-#: inc/Checkout/CheckoutSubmissionService.php:977
-#: inc/Checkout/CheckoutSubscriptionChargeHandler.php:411
-#: inc/Customer/Customer.php:418
-#: inc/Customer/Customer.php:2416
-#: inc/Customer/Customer.php:2785
-#: inc/Customer/Customer.php:3376
-#: inc/Customer/Customer.php:3424
-#: inc/Customer/Customer.php:3456
+#: inc/Checkout/CheckoutPaymentChargeHandler.php:261
+#: inc/Checkout/CheckoutPaymentChargeHandler.php:404
+#: inc/Checkout/CheckoutSubmissionService.php:1037
+#: inc/Checkout/CheckoutSubscriptionChargeHandler.php:424
+#: inc/Customer/Customer.php:442
+#: inc/Customer/Customer.php:2951
+#: inc/Customer/Customer.php:3324
+#: inc/Customer/Customer.php:3962
+#: inc/Customer/Customer.php:4010
+#: inc/Customer/Customer.php:4042
 msgid "Payment Successful!"
 msgstr ""
 
+#. translators: Banner message when a card saved through Stripe Checkout belongs to another customer
+#: inc/Checkout/CheckoutPaymentChargeHandler.php:297
+msgid "The card could not be saved. Please try again."
+msgstr ""
+
 #. translators: Banner message of saving card successfully
-#: inc/Checkout/CheckoutPaymentChargeHandler.php:312
+#: inc/Checkout/CheckoutPaymentChargeHandler.php:328
 msgid "Card saved successfully!"
 msgstr ""
 
 #. translators: Banner message when the payment method of a Checkout payment can't be found
-#: inc/Checkout/CheckoutPaymentChargeHandler.php:322
+#: inc/Checkout/CheckoutPaymentChargeHandler.php:338
 msgid "Cannot find PaymentMethod!"
 msgstr ""
 
 #. translators: Banner message shown on the form when a Checkout payment failed
-#: inc/Checkout/CheckoutSubmissionService.php:1002
+#: inc/Checkout/CheckoutSubmissionService.php:1062
 msgid "Payment failed!"
 msgstr ""
 
 #. translators: Banner title shown on the form while a Checkout payment is being confirmed
-#: inc/Checkout/CheckoutSubmissionService.php:1045
+#: inc/Checkout/CheckoutSubmissionService.php:1108
 msgid "Thanks!"
 msgstr ""
 
 #. translators: Banner message shown on the form while a Checkout payment is being confirmed
-#: inc/Checkout/CheckoutSubmissionService.php:1047
+#: inc/Checkout/CheckoutSubmissionService.php:1110
 msgid "We're confirming your payment and will email you once it's done."
 msgstr ""
 
 #. translators: Banner title of cancelled transaction
-#: inc/Checkout/CheckoutSubmissionService.php:1083
+#: inc/Checkout/CheckoutSubmissionService.php:1146
 msgid "Cancelled"
 msgstr ""
 
 #. translators: Banner message of cancelled transaction
-#: inc/Checkout/CheckoutSubmissionService.php:1086
+#: inc/Checkout/CheckoutSubmissionService.php:1149
 msgid "The customer has cancelled the payment."
 msgstr ""
 
-#: inc/Checkout/SessionBuilders/CheckoutSessionBuilderDonation.php:89
-#: inc/Checkout/SessionBuilders/CheckoutSessionBuilderOneTimePayment.php:62
+#: inc/Checkout/SessionBuilders/CheckoutSessionBuilderDonation.php:87
+#: inc/Checkout/SessionBuilders/CheckoutSessionBuilderOneTimePayment.php:57
 #: inc/Checkout/SessionBuilders/CheckoutSessionBuilderSubscription.php:90
 #: inc/Pricing/PriceCalculator.php:130
 #: inc/Pricing/PriceCalculator.php:171
 #: inc/Pricing/RecoveryFee.php:308
-#: inc/Stripe.php:2098
+#: inc/Stripe.php:2212
 msgid "Transaction Fee"
 msgstr ""
 
@@ -3411,228 +3443,252 @@ msgstr ""
 
 #. translators: Banner title of internal error
 #. translators: Banner title of an error returned from an extension point by a developer
-#: inc/Customer/Customer.php:494
-#: inc/Customer/Customer.php:637
-#: inc/Customer/Customer.php:669
-#: inc/Customer/Customer.php:680
-#: inc/Customer/Customer.php:719
-#: inc/Customer/Customer.php:751
-#: inc/Customer/Customer.php:2865
-#: inc/Customer/Customer.php:2897
-#: inc/Customer/Customer.php:3573
-#: inc/Customer/Customer.php:3605
-#: inc/Customer/Customer.php:3653
-#: inc/Customer/Customer.php:3685
-#: inc/Customer/Customer.php:3751
-#: inc/Customer/Customer.php:3783
-#: inc/Customer/Customer.php:3810
-#: inc/Customer/Customer.php:3842
-#: inc/Customer/Customer.php:3853
-#: inc/Customer/Customer.php:3885
-#: inc/Customer/Customer.php:3933
-#: inc/Customer/Customer.php:4040
-#: inc/Customer/Customer.php:4072
-#: inc/Customer/Customer.php:4083
-#: inc/Customer/Customer.php:4736
-#: inc/Customer/Customer.php:4752
-#: inc/Customer/Customer.php:5121
-#: inc/Customer/Customer.php:5153
-#: inc/Customer/Customer.php:5164
-#: inc/Customer/Customer.php:5550
-#: inc/Customer/Customer.php:5565
-#: inc/Customer/Customer.php:5576
+#: inc/Customer/Customer.php:522
+#: inc/Customer/Customer.php:672
+#: inc/Customer/Customer.php:704
+#: inc/Customer/Customer.php:715
+#: inc/Customer/Customer.php:755
+#: inc/Customer/Customer.php:787
+#: inc/Customer/Customer.php:3405
+#: inc/Customer/Customer.php:3437
+#: inc/Customer/Customer.php:4160
+#: inc/Customer/Customer.php:4192
+#: inc/Customer/Customer.php:4240
+#: inc/Customer/Customer.php:4272
+#: inc/Customer/Customer.php:4339
+#: inc/Customer/Customer.php:4371
+#: inc/Customer/Customer.php:4399
+#: inc/Customer/Customer.php:4431
+#: inc/Customer/Customer.php:4442
+#: inc/Customer/Customer.php:4474
+#: inc/Customer/Customer.php:4522
+#: inc/Customer/Customer.php:4633
+#: inc/Customer/Customer.php:4665
+#: inc/Customer/Customer.php:4676
+#: inc/Customer/Customer.php:5399
+#: inc/Customer/Customer.php:5415
+#: inc/Customer/Customer.php:5784
+#: inc/Customer/Customer.php:5816
+#: inc/Customer/Customer.php:5827
+#: inc/Customer/Customer.php:6295
+#: inc/Customer/Customer.php:6310
+#: inc/Customer/Customer.php:6321
 #: assets/js/wpfs.js:153
-#: assets/js/wpfs.js:196
+#: assets/js/wpfs.js:202
 msgid "Internal Error"
 msgstr ""
 
 #. translators: Banner title of error returned by Stripe
-#: inc/Customer/Customer.php:651
-#: inc/Customer/Customer.php:733
-#: inc/Customer/Customer.php:2879
-#: inc/Customer/Customer.php:3587
-#: inc/Customer/Customer.php:3667
-#: inc/Customer/Customer.php:3765
-#: inc/Customer/Customer.php:3824
-#: inc/Customer/Customer.php:4054
-#: inc/Customer/Customer.php:5135
+#: inc/Customer/Customer.php:686
+#: inc/Customer/Customer.php:769
+#: inc/Customer/Customer.php:3419
+#: inc/Customer/Customer.php:4174
+#: inc/Customer/Customer.php:4254
+#: inc/Customer/Customer.php:4353
+#: inc/Customer/Customer.php:4413
+#: inc/Customer/Customer.php:4647
+#: inc/Customer/Customer.php:5798
 #: inc/Exceptions/StripeTaxBehaviorException.php:24
-#: assets/js/wpfs.js:199
+#: assets/js/wpfs.js:205
 msgid "Stripe Error"
 msgstr ""
 
-#. translators: Banner message of saving card successfully
-#: inc/Customer/Customer.php:846
-#: inc/Customer/Customer.php:899
-msgid "Saving Card Successful!"
-msgstr ""
-
 #. translators: Banner title of pending transaction requiring a second factor authentication (SCA/PSD2)
-#: inc/Customer/Customer.php:866
-#: inc/Customer/Customer.php:1423
-#: inc/Customer/Customer.php:2698
-#: inc/Customer/Customer.php:3342
-#: inc/Customer/Customer.php:3404
-#: inc/Customer/Customer.php:5376
+#: inc/Customer/Customer.php:984
+#: inc/Customer/Customer.php:1939
+#: inc/Customer/Customer.php:3237
+#: inc/Customer/Customer.php:3928
+#: inc/Customer/Customer.php:3990
+#: inc/Customer/Customer.php:6079
 msgid "Action required"
 msgstr ""
 
 #. translators: Banner message of a pending card saving transaction requiring a second factor authentication (SCA/PSD2)
-#: inc/Customer/Customer.php:870
-#: inc/CustomerPortal/CustomerPortalService.php:2131
+#: inc/Customer/Customer.php:988
+#: inc/CustomerPortal/CustomerPortalService.php:2518
 msgid "Saving this card requires additional action before completion!"
 msgstr ""
 
 #. translators: %s: status reported by Stripe
-#: inc/Customer/Customer.php:910
+#: inc/Customer/Customer.php:1001
 #, php-format
 msgid "Invalid SetupIntent status '%s'."
 msgstr ""
 
+#. translators: Banner message of a card save that another request of the same customer is completing
+#: inc/Customer/Customer.php:1019
+#: inc/Customer/Customer.php:1067
+msgid "This card is already being saved. Reload the page in a moment to see the result."
+msgstr ""
+
+#. translators: Banner message of saving card successfully
+#: inc/Customer/Customer.php:1148
+msgid "Saving Card Successful!"
+msgstr ""
+
+#. translators: Banner message of a donation that another request of the same donor is completing
+#: inc/Customer/Customer.php:1648
+msgid "This donation is already being completed. Reload the page in a moment to see the result."
+msgstr ""
+
 #. translators: Banner message of a one-time payment requiring a second factor authentication (SCA/PSD2)
-#: inc/Customer/Customer.php:1425
-#: inc/Customer/Customer.php:5378
+#: inc/Customer/Customer.php:1941
+#: inc/Customer/Customer.php:6081
 msgid "The donation needs additional action before completion!"
 msgstr ""
 
 #. translators: %s: status reported by Stripe
-#: inc/Customer/Customer.php:1453
-#: inc/Customer/Customer.php:2799
-#: inc/Customer/Customer.php:3387
-#: inc/Customer/Customer.php:3435
-#: inc/Customer/Customer.php:5422
+#: inc/Customer/Customer.php:1969
+#: inc/Customer/Customer.php:3338
+#: inc/Customer/Customer.php:3973
+#: inc/Customer/Customer.php:4021
+#: inc/Customer/Customer.php:5950
+#: inc/Customer/Customer.php:6143
 #, php-format
 msgid "Invalid PaymentIntent status '%s'."
 msgstr ""
 
-#: inc/Customer/Customer.php:1456
+#: inc/Customer/Customer.php:1972
 msgid "Could not process recurring donation."
 msgstr ""
 
 #. translators: Banner message of a payment that another request of the same customer is completing
-#: inc/Customer/Customer.php:2626
+#: inc/Customer/Customer.php:3165
 msgid "This payment is already being processed. Reload the page in a moment to see its result."
 msgstr ""
 
 #. translators: Banner message of a one-time payment requiring a second factor authentication (SCA/PSD2)
-#: inc/Customer/Customer.php:2702
-#: inc/Customer/Customer.php:3346
-#: inc/Customer/Customer.php:3408
+#: inc/Customer/Customer.php:3241
+#: inc/Customer/Customer.php:3932
+#: inc/Customer/Customer.php:3994
 msgid "The payment needs additional action before completion!"
 msgstr ""
 
 #. translators: Error when the product chosen on a Checkout payment form couldn't be looked up in Stripe
-#: inc/Customer/Customer.php:3537
+#: inc/Customer/Customer.php:4123
 msgid "This product could not be checked with Stripe. Please try again."
 msgstr ""
 
 #. translators: Error when the product chosen on a Checkout payment form was archived in Stripe
-#: inc/Customer/Customer.php:3542
+#: inc/Customer/Customer.php:4128
 msgid "This product is no longer available. Please choose another product."
 msgstr ""
 
+#. translators: Banner message of a coupon that cannot be applied to the products of the form
+#: inc/Customer/Customer.php:4767
+#: inc/Customer/Customer.php:4805
+#: inc/Customer/Customer.php:4878
+msgid "This coupon cannot be applied to these products"
+msgstr ""
+
 #. translators: Banner message of expired coupon
-#: inc/Customer/Customer.php:4163
+#: inc/Customer/Customer.php:4776
 msgid "Please enter a coupon code"
 msgstr ""
 
 #. translators: Banner message of expired coupon
-#: inc/Customer/Customer.php:4175
+#: inc/Customer/Customer.php:4788
 msgid "This coupon has expired"
 msgstr ""
 
 #. translators: Banner message of a coupon that cannot be applied to the products of the form
-#: inc/Customer/Customer.php:4192
-#: inc/Customer/Customer.php:4265
-msgid "This coupon cannot be applied to these products"
-msgstr ""
-
-#. translators: Banner message of a coupon that cannot be applied to the products of the form
-#: inc/Customer/Customer.php:4201
+#: inc/Customer/Customer.php:4814
 msgid "This coupon cannot be applied to the selected product"
 msgstr ""
 
-#: inc/Customer/Customer.php:4251
-#: inc/Customer/Customer.php:4598
+#: inc/Customer/Customer.php:4864
+#: inc/Customer/Customer.php:5259
 msgid "Invalid tax id"
 msgstr ""
 
 #. translators: Banner title for messages related to applying a coupon
-#: inc/Customer/Customer.php:4285
+#: inc/Customer/Customer.php:4898
 msgid "Coupon redemption"
 msgstr ""
 
 #. translators: Banner message of successfully applying a coupon
-#: inc/Customer/Customer.php:4288
+#: inc/Customer/Customer.php:4901
 msgid "The coupon has been applied successfully"
 msgstr ""
 
 #. translators: %s: error message
-#: inc/Customer/Customer.php:4513
+#: inc/Customer/Customer.php:5175
 #, php-format
 msgid "There was an error updating the payment intent: %s"
 msgstr ""
 
 #. translators: Form field validation error message when the custom amount is malformed. p1: example amount, e.g. 12,34
 #. translators: Form field validation error message when the custom amount is malformed. %s: example amount, e.g. 12,34
-#: inc/Customer/Customer.php:4663
-#: inc/Forms/Validators/FormValidator.php:249
+#: inc/Customer/Customer.php:5324
+#: inc/Forms/Validators/FormValidator.php:288
 #: assets/js/wpfs.js:162
-#, php-format,js-format
+#, js-format,php-format
 msgid "Please enter a valid amount, for example %s"
 msgstr ""
 
 #. translators: Form field validation error message when custom amount is less than the minimum payment amount
-#: inc/Customer/Customer.php:4672
-#: inc/Forms/Validators/PaymentFormValidator.php:32
-#, php-format
+#: inc/Customer/Customer.php:5333
+#: inc/Forms/Validators/PaymentFormValidator.php:35
+#: assets/js/wpfs.js:180
+#, js-format,php-format
 msgid "The minimum payment amount is %s"
 msgstr ""
 
 #. translators: %s: error message
-#: inc/Customer/Customer.php:4691
+#: inc/Customer/Customer.php:5352
 #, php-format
 msgid "There was an error calculating product pricing: %s"
 msgstr ""
 
-#: inc/Customer/Customer.php:4929
-#: inc/Customer/Customer.php:5488
-#: inc/CustomerPortal/CustomerPortalService.php:2215
-#: inc/CustomerPortal/CustomerPortalService.php:2330
-#: inc/CustomerPortal/CustomerPortalService.php:2372
-#: inc/CustomerPortal/CustomerPortalService.php:2419
-#: inc/CustomerPortal/CustomerPortalService.php:2436
-#: inc/CustomerPortal/CustomerPortalService.php:2600
-#: inc/CustomerPortal/CustomerPortalService.php:2616
-#: inc/CustomerPortal/CustomerPortalService.php:2643
+#: inc/Customer/Customer.php:5591
+#: inc/Customer/Customer.php:6233
+#: inc/CustomerPortal/CustomerPortalService.php:2008
+#: inc/CustomerPortal/CustomerPortalService.php:2605
+#: inc/CustomerPortal/CustomerPortalService.php:2722
+#: inc/CustomerPortal/CustomerPortalService.php:2764
+#: inc/CustomerPortal/CustomerPortalService.php:2811
+#: inc/CustomerPortal/CustomerPortalService.php:2828
+#: inc/CustomerPortal/CustomerPortalService.php:3032
+#: inc/CustomerPortal/CustomerPortalService.php:3048
+#: inc/CustomerPortal/CustomerPortalService.php:3075
 msgid "Unauthorized"
 msgstr ""
 
 #. translators: Form field validation error message when no donation frequency is selected
-#: inc/Customer/Customer.php:5101
-#: inc/Forms/Validators/DonationFormValidator.php:67
+#: inc/Customer/Customer.php:5764
+#: inc/Forms/Validators/DonationFormValidator.php:68
 msgid "Please select a donation frequency"
 msgstr ""
 
 #. translators: Banner message of a failed donation
-#: inc/Customer/Customer.php:5412
+#: inc/Customer/Customer.php:6118
 msgid "Payment succeeded but charge data is unavailable."
 msgstr ""
 
+#. translators: Banner title of a donation the donor's bank is still processing
+#: inc/Customer/Customer.php:6132
+msgid "Processing"
+msgstr ""
+
+#. translators: Banner message of a donation the donor's bank is still processing
+#: inc/Customer/Customer.php:6134
+msgid "Your donation is being processed. Your bank can take a few days to complete the payment."
+msgstr ""
+
 #. translators: Banner message of a failed donation
-#: inc/Customer/Customer.php:5433
+#: inc/Customer/Customer.php:6154
 msgid "PaymentIntent was neither created nor retrieved."
 msgstr ""
 
-#: inc/Customer/Customer.php:5494
+#: inc/Customer/Customer.php:6239
 msgid "Payment is being updated"
 msgstr ""
 
-#: inc/Customer/Customer.php:5509
+#: inc/Customer/Customer.php:6254
 msgid "Payment is not in a failed state"
 msgstr ""
 
-#: inc/Customer/Customer.php:5541
+#: inc/Customer/Customer.php:6286
 msgid "Payment status updated successfully"
 msgstr ""
 
@@ -3661,62 +3717,62 @@ msgid "Annual donation (%s)"
 msgstr ""
 
 #. translators: Name of the invoice line that charges a subscription's one-time setup fee
-#: inc/Customer/DonationToolsAddOn.php:263
+#: inc/Customer/DonationToolsAddOn.php:267
 msgid "One-time setup fee"
 msgstr ""
 
 #. translators: %1$d: number of days between payments, at least 2, %2$s: currency code
-#: inc/Customer/DonationToolsAddOn.php:356
+#: inc/Customer/DonationToolsAddOn.php:360
 #, php-format
 msgid "Transaction fee every %1$d days (%2$s)"
 msgstr ""
 
 #. translators: %1$d: number of weeks between payments, at least 2, %2$s: currency code
-#: inc/Customer/DonationToolsAddOn.php:360
+#: inc/Customer/DonationToolsAddOn.php:364
 #, php-format
 msgid "Transaction fee every %1$d weeks (%2$s)"
 msgstr ""
 
 #. translators: %1$d: number of months between payments, at least 2, %2$s: currency code
-#: inc/Customer/DonationToolsAddOn.php:364
+#: inc/Customer/DonationToolsAddOn.php:368
 #, php-format
 msgid "Transaction fee every %1$d months (%2$s)"
 msgstr ""
 
 #. translators: %1$d: number of years between payments, at least 2, %2$s: currency code
-#: inc/Customer/DonationToolsAddOn.php:368
+#: inc/Customer/DonationToolsAddOn.php:372
 #, php-format
 msgid "Transaction fee every %1$d years (%2$s)"
 msgstr ""
 
 #. translators: %s: formatted transaction fee amount with currency symbol
-#: inc/Customer/DonationToolsAddOn.php:383
+#: inc/Customer/DonationToolsAddOn.php:387
 #, php-format
 msgid "Daily transaction fee (%s)"
 msgstr ""
 
 #. translators: %s: formatted transaction fee amount with currency symbol
-#: inc/Customer/DonationToolsAddOn.php:388
+#: inc/Customer/DonationToolsAddOn.php:392
 #, php-format
 msgid "Weekly transaction fee (%s)"
 msgstr ""
 
 #. translators: %s: formatted transaction fee amount with currency symbol
-#: inc/Customer/DonationToolsAddOn.php:393
+#: inc/Customer/DonationToolsAddOn.php:397
 #, php-format
 msgid "Monthly transaction fee (%s)"
 msgstr ""
 
 #. translators: %s: formatted transaction fee amount with currency symbol
-#: inc/Customer/DonationToolsAddOn.php:398
+#: inc/Customer/DonationToolsAddOn.php:402
 #, php-format
 msgid "Annual transaction fee (%s)"
 msgstr ""
 
 #. translators: %1$s: opening p tag, %2$s: opening link tag, %3$s: closing link tag, %4$s: closing p tag.
 #. translators: %1$s: opening paragraph tag, %2$s: opening link tag, %3$s: closing link tag, %4$s: closing paragraph tag
-#: inc/CustomerPortal/CustomerPortalService.php:456
-#: inc/Main.php:667
+#: inc/CustomerPortal/CustomerPortalService.php:500
+#: inc/Main.php:683
 #: inc/ThankYou/ThankYou.php:56
 #: inc/ThankYou/ThankYou.php:84
 #: inc/ThankYou/ThankYou.php:109
@@ -3724,140 +3780,151 @@ msgstr ""
 msgid "%1$sYou are not connected to Stripe. Please connect to Stripe %2$sin the plugin settings%3$s.%4$s"
 msgstr ""
 
-#: inc/CustomerPortal/CustomerPortalService.php:554
-#: inc/CustomerPortal/CustomerPortalService.php:625
+#: inc/CustomerPortal/CustomerPortalService.php:617
+#: inc/CustomerPortal/CustomerPortalService.php:692
 msgid "Error while creating Customer Portal session"
 msgstr ""
 
-#: inc/CustomerPortal/CustomerPortalService.php:563
+#: inc/CustomerPortal/CustomerPortalService.php:626
 msgid "You haven't made any payments yet"
 msgstr ""
 
+#. translators: Link on the customer portal page that continues to the customer portal
+#: inc/CustomerPortal/CustomerPortalService.php:892
+msgid "Continue to the customer portal"
+msgstr ""
+
 #. translators: Customer portal message when Stripe can't be reached to load the account
-#: inc/CustomerPortal/CustomerPortalService.php:765
+#: inc/CustomerPortal/CustomerPortalService.php:903
 msgid "Your account can't be loaded right now. Please try again in a few minutes."
 msgstr ""
 
 #. translators: Customer portal message when the payments made with the email belong to a billing account that now has another email
-#: inc/CustomerPortal/CustomerPortalService.php:776
+#: inc/CustomerPortal/CustomerPortalService.php:914
 msgid "We found earlier payments made with your email address, but the billing account they belong to now uses a different email address. To see it here, change your email address to the one on your billing account, or contact us."
 msgstr ""
 
-#: inc/CustomerPortal/CustomerPortalService.php:1675
-#: inc/CustomerPortal/CustomerPortalService.php:1723
+#: inc/CustomerPortal/CustomerPortalService.php:1822
+#: inc/CustomerPortal/CustomerPortalService.php:1870
 msgid "The entered email address is invalid."
 msgstr ""
 
 #. translators: Captcha validation error message displayed when the form is submitted without completing the captcha challenge
-#: inc/CustomerPortal/CustomerPortalService.php:1685
-#: inc/CustomerPortal/CustomerPortalService.php:1695
-#: inc/CustomerPortal/CustomerPortalService.php:1702
-#: inc/Forms/Validators/FormValidator.php:274
+#: inc/CustomerPortal/CustomerPortalService.php:1832
+#: inc/CustomerPortal/CustomerPortalService.php:1842
+#: inc/CustomerPortal/CustomerPortalService.php:1849
+#: inc/Forms/Validators/FormValidator.php:339
 msgid "Please prove that you are not a robot."
 msgstr ""
 
-#: inc/CustomerPortal/CustomerPortalService.php:1711
+#: inc/CustomerPortal/CustomerPortalService.php:1858
 msgid "Please wait before requesting another security code."
 msgstr ""
 
+#. translators: Customer portal error when a request doesn't come from the current portal page
+#: inc/CustomerPortal/CustomerPortalService.php:1963
+#: assets/js/wpfs-customer-portal.js:136
+msgid "This page is out of date. Reload it and try again."
+msgstr ""
+
 #. translators: Login form validation error when no security code is entered
-#: inc/CustomerPortal/CustomerPortalService.php:1949
+#: inc/CustomerPortal/CustomerPortalService.php:2242
 msgid "Enter a security code"
 msgstr ""
 
 #. translators: Login form validation error when an invalid security code is entered
-#: inc/CustomerPortal/CustomerPortalService.php:1974
+#: inc/CustomerPortal/CustomerPortalService.php:2265
 msgid "Enter a valid security code"
 msgstr ""
 
 #. translators: Customer portal error when no Stripe customer was selected
 #. translators: Login form validation error when an invalid security code is entered
-#: inc/CustomerPortal/CustomerPortalService.php:2001
-#: inc/CustomerPortal/CustomerPortalService.php:2036
+#: inc/CustomerPortal/CustomerPortalService.php:2292
+#: inc/CustomerPortal/CustomerPortalService.php:2327
 msgid "Select an account"
 msgstr ""
 
 #. translators: Cannot transition the Customer portal to selecting an account because it's in a wrong state
-#: inc/CustomerPortal/CustomerPortalService.php:2073
+#: inc/CustomerPortal/CustomerPortalService.php:2365
 msgid "Cannot transition to selecting an account from the current state"
 msgstr ""
 
-#: inc/CustomerPortal/CustomerPortalService.php:2137
+#: inc/CustomerPortal/CustomerPortalService.php:2525
 msgid "The default credit card has been updated successfully!"
 msgstr ""
 
 #. translators: %s: status of the Stripe SetupIntent
-#: inc/CustomerPortal/CustomerPortalService.php:2143
+#: inc/CustomerPortal/CustomerPortalService.php:2531
 #, php-format
 msgid "Unknown SetupIntent status '%s'!"
 msgstr ""
 
 #. translators: Error shown when the customer portal can't update the default card
-#: inc/CustomerPortal/CustomerPortalService.php:2154
+#: inc/CustomerPortal/CustomerPortalService.php:2542
 msgid "Invalid SetupIntent!"
 msgstr ""
 
 #. translators: Error shown when the customer portal can't update the default card
-#: inc/CustomerPortal/CustomerPortalService.php:2163
+#: inc/CustomerPortal/CustomerPortalService.php:2551
 msgid "Stripe PaymentMethod not found!"
 msgstr ""
 
 #. translators: Error shown when the customer portal can't update the default card
-#: inc/CustomerPortal/CustomerPortalService.php:2172
+#: inc/CustomerPortal/CustomerPortalService.php:2560
 msgid "Stripe Customer not found!"
 msgstr ""
 
 #. translators: Error shown when the customer portal can't update the default card
-#: inc/CustomerPortal/CustomerPortalService.php:2181
+#: inc/CustomerPortal/CustomerPortalService.php:2569
 msgid "Invalid Card Update Session!"
 msgstr ""
 
 #. translators: Error shown when the customer portal can't update the default card
-#: inc/CustomerPortal/CustomerPortalService.php:2190
+#: inc/CustomerPortal/CustomerPortalService.php:2578
 msgid "Invalid POST parameters!"
 msgstr ""
 
 #. translators: Error when the customer portal session hasn't been confirmed with the security code yet
-#: inc/CustomerPortal/CustomerPortalService.php:2230
+#: inc/CustomerPortal/CustomerPortalService.php:2620
 msgid "Account session is not confirmed."
 msgstr ""
 
 #. translators: Error when the customer portal request has no valid session
-#: inc/CustomerPortal/CustomerPortalService.php:2236
+#: inc/CustomerPortal/CustomerPortalService.php:2626
 msgid "No valid account session found."
 msgstr ""
 
 #. translators: Error when switching between recent and all invoices in the customer portal fails
-#: inc/CustomerPortal/CustomerPortalService.php:2247
+#: inc/CustomerPortal/CustomerPortalService.php:2637
 msgid "Invoice view toggle failed."
 msgstr ""
 
-#: inc/CustomerPortal/CustomerPortalService.php:2375
+#: inc/CustomerPortal/CustomerPortalService.php:2767
 msgid "The subscriptions have been cancelled"
 msgstr ""
 
-#: inc/CustomerPortal/CustomerPortalService.php:2379
-#: assets/js/wpfs-customer-portal.js:589
+#: inc/CustomerPortal/CustomerPortalService.php:2771
+#: assets/js/wpfs-customer-portal.js:685
 msgid "Select at least one subscription!"
 msgstr ""
 
-#: inc/CustomerPortal/CustomerPortalService.php:2390
+#: inc/CustomerPortal/CustomerPortalService.php:2782
 #: templates/customer-portal/wpfs-customer-portal.php:253
 msgid "Failed to cancel subscription, try again."
 msgstr ""
 
-#: inc/CustomerPortal/CustomerPortalService.php:2662
+#: inc/CustomerPortal/CustomerPortalService.php:3099
 msgid "The subscription has been updated successfully"
 msgstr ""
 
 #. translators: p1: plan/product name p2: plan/product formatted price and interval label
-#: inc/CustomerPortal/CustomerPortalService.php:2866
+#: inc/CustomerPortal/CustomerPortalService.php:3449
 #, php-format
 msgid "Your subscription plan will be changed to %1$s. The new subscription fee will be %2$s."
 msgstr ""
 
 #. translators: p1: plan/product name p2: plan/product formatted price and interval label
-#: inc/CustomerPortal/CustomerPortalService.php:2879
+#: inc/CustomerPortal/CustomerPortalService.php:3462
 #, php-format
 msgid "Your subscription plan will be changed to %1$s. The new subscription fee will be @QUANTITY@x %2$s."
 msgstr ""
@@ -3937,8 +4004,14 @@ msgid "%s + tax"
 msgstr ""
 
 #. translators: Error shown when the plugin can't save or read its data in the database
-#: inc/Database.php:853
+#: inc/Database.php:898
 msgid "A database error occurred. Please try again later."
+msgstr ""
+
+#. translators: Shown to the site admin instead of a form selling a Stripe price without a fixed amount. %s: product name
+#: inc/Exceptions/ProductWithoutFixedPriceException.php:24
+#, php-format
+msgid "“%s” has no fixed price in Stripe (for example, the customer chooses what to pay). Edit the form and choose a price with a fixed amount."
 msgstr ""
 
 #. translators: Shown to a customer when Stripe can't work out the tax of the form's prices
@@ -3955,9 +4028,9 @@ msgstr ""
 #. translators: Error message for required fields when empty. p1: custom input field label
 #. translators: Error message for required fields when empty. %s: custom input field label.
 #: inc/Forms/Fields/CustomFields.php:1019
-#: inc/Forms/Validators/FormValidator.php:184
+#: inc/Forms/Validators/FormValidator.php:223
 #: assets/js/wpfs.js:156
-#, php-format,js-format
+#, js-format,php-format
 msgid "Please enter a value for '%s'"
 msgstr ""
 
@@ -3971,7 +4044,7 @@ msgstr ""
 #. translators: Form field validation error for custom fields
 #. translators: Form field validation error for a value that is too long
 #: inc/Forms/Fields/CustomFields.php:1039
-#: inc/Forms/Validators/FormValidator.php:192
+#: inc/Forms/Validators/FormValidator.php:231
 #: inc/Forms/Validators/InlinePaymentFormValidator.php:53
 #, php-format
 msgid "The value for '%s' is too long"
@@ -3983,113 +4056,114 @@ msgstr ""
 msgid "The value for '%s' is out of the allowed range"
 msgstr ""
 
-#: inc/Forms/Models/PaymentFormModel.php:249
+#: inc/Forms/Models/PaymentFormModel.php:254
 msgid "Please add products to the form."
 msgstr ""
 
 #. translators: Banner title of internal error
-#: inc/Forms/Models/PaymentFormModel.php:250
+#: inc/Forms/Models/PaymentFormModel.php:255
 #: templates/forms/components/wpfs-component-custom-price.php:123
 #: templates/forms/components/wpfs-component-subscription-plans.php:86
 msgid "Form configuration error"
 msgstr ""
 
 #. translators: Error when the submitted product choice doesn't match any product of the form
-#: inc/Forms/Models/PaymentFormModel.php:261
+#: inc/Forms/Models/PaymentFormModel.php:266
 msgid "The selected product is not available. Please select a product again."
 msgstr ""
 
 #. translators: Form field validation error message when custom amount is empty
-#: inc/Forms/Validators/DonationFormValidator.php:26
-#: inc/Forms/Validators/DonationFormValidator.php:44
-#: inc/Forms/Validators/PaymentFormValidator.php:24
+#: inc/Forms/Validators/DonationFormValidator.php:27
+#: inc/Forms/Validators/DonationFormValidator.php:45
+#: inc/Forms/Validators/PaymentFormValidator.php:27
 msgid "Please enter an amount"
 msgstr ""
 
 #. translators: Form field validation error message when custom amount is lower than the minimum donation amount
-#: inc/Forms/Validators/DonationFormValidator.php:35
-#, php-format
+#: inc/Forms/Validators/DonationFormValidator.php:36
+#: assets/js/wpfs.js:183
+#, js-format,php-format
 msgid "The minimum donation amount is %s."
 msgstr ""
 
 #. translators: Form error when a submitted request names no form
-#: inc/Forms/Validators/FormValidator.php:55
+#: inc/Forms/Validators/FormValidator.php:90
 msgid "Invalid form name"
 msgstr ""
 
 #. translators: Form error when a submitted form no longer exists, for example because it was deleted
-#: inc/Forms/Validators/FormValidator.php:86
+#: inc/Forms/Validators/FormValidator.php:121
 msgid "Invalid form name or form not found"
 msgstr ""
 
 #. translators: Form error when the submitted form data fails its integrity check
-#: inc/Forms/Validators/FormValidator.php:303
+#: inc/Forms/Validators/FormValidator.php:368
 msgid "Invalid form data"
 msgstr ""
 
-#: inc/Forms/Validators/FormValidatorTaxAddOn.php:20
+#: inc/Forms/Validators/FormValidatorTaxAddOn.php:22
 msgid "Please enter your business's tax id"
 msgstr ""
 
-#: inc/Forms/Validators/FormValidatorTaxAddOn.php:29
+#: inc/Forms/Validators/FormValidatorTaxAddOn.php:31
 msgid "Please enter your business's name"
 msgstr ""
 
-#: inc/Forms/Validators/FormValidatorTaxAddOn.php:44
+#: inc/Forms/Validators/FormValidatorTaxAddOn.php:46
 msgid "Please select the country your business's seat is in"
 msgstr ""
 
-#: inc/Forms/Validators/FormValidatorTaxAddOn.php:56
+#: inc/Forms/Validators/FormValidatorTaxAddOn.php:58
 msgid "Please enter your postal code"
 msgstr ""
 
-#: inc/Forms/Validators/FormValidatorTaxAddOn.php:67
+#: inc/Forms/Validators/FormValidatorTaxAddOn.php:69
 msgid "Please select the state your business's seat is in"
 msgstr ""
 
-#: inc/Forms/Validators/InlineFormValidator.php:23
+#: inc/Forms/Validators/InlineFormValidator.php:24
 msgid "Please enter the cardholder's name"
 msgstr ""
 
-#: inc/Forms/Validators/InlineFormValidator.php:29
+#: inc/Forms/Validators/InlineFormValidator.php:30
 msgid "Please enter a valid email address"
 msgstr ""
 
-#: inc/Forms/Validators/InlineFormValidator.php:36
+#: inc/Forms/Validators/InlineFormValidator.php:37
 msgid "Please enter a billing name"
 msgstr ""
 
-#: inc/Forms/Validators/InlineFormValidator.php:42
+#: inc/Forms/Validators/InlineFormValidator.php:43
 msgid "Please enter a billing address"
 msgstr ""
 
-#: inc/Forms/Validators/InlineFormValidator.php:48
-#: inc/Forms/Validators/InlineFormValidator.php:111
+#: inc/Forms/Validators/InlineFormValidator.php:49
+#: inc/Forms/Validators/InlineFormValidator.php:112
 msgid "Please enter a city"
 msgstr ""
 
-#: inc/Forms/Validators/InlineFormValidator.php:54
-#: inc/Forms/Validators/InlineFormValidator.php:74
-#: inc/Forms/Validators/InlineFormValidator.php:117
-#: inc/Forms/Validators/InlineFormValidator.php:137
+#: inc/Forms/Validators/InlineFormValidator.php:55
+#: inc/Forms/Validators/InlineFormValidator.php:75
+#: inc/Forms/Validators/InlineFormValidator.php:118
+#: inc/Forms/Validators/InlineFormValidator.php:138
 msgid "Please select a country"
 msgstr ""
 
-#: inc/Forms/Validators/InlineFormValidator.php:63
-#: inc/Forms/Validators/InlineFormValidator.php:126
+#: inc/Forms/Validators/InlineFormValidator.php:64
+#: inc/Forms/Validators/InlineFormValidator.php:127
 msgid "Please select a state"
 msgstr ""
 
-#: inc/Forms/Validators/InlineFormValidator.php:89
-#: inc/Forms/Validators/InlineFormValidator.php:152
+#: inc/Forms/Validators/InlineFormValidator.php:90
+#: inc/Forms/Validators/InlineFormValidator.php:153
 msgid "Please enter a zip/postal code"
 msgstr ""
 
-#: inc/Forms/Validators/InlineFormValidator.php:99
+#: inc/Forms/Validators/InlineFormValidator.php:100
 msgid "Please enter a shipping name"
 msgstr ""
 
-#: inc/Forms/Validators/InlineFormValidator.php:105
+#: inc/Forms/Validators/InlineFormValidator.php:106
 msgid "Please enter a shipping address"
 msgstr ""
 
@@ -4103,28 +4177,45 @@ msgstr ""
 msgid "Tax ID"
 msgstr ""
 
-#: inc/Forms/Validators/SubscriptionFormValidator.php:21
+#. translators: Error when the product chosen on a payment form has no fixed price
+#: inc/Forms/Validators/PaymentFormValidator.php:51
+msgid "This product is not available. Please choose another product."
+msgstr ""
+
+#. translators: Form field validation error message when a value is too long. %d: the most characters allowed
+#: inc/Forms/Validators/StoredFieldLengths.php:36
+#, php-format
+msgid "Please enter at most %d characters"
+msgstr ""
+
+#: inc/Forms/Validators/SubscriptionFormValidator.php:41
 msgid "Invalid plan selected, check your plans and Stripe API mode."
 msgstr ""
 
-#: inc/Forms/Validators/SubscriptionFormValidator.php:32
-#: inc/Stripe.php:3263
+#: inc/Forms/Validators/SubscriptionFormValidator.php:49
+#: inc/Stripe.php:3377
 msgid "This plan is no longer available. Please choose another plan."
 msgstr ""
 
+#. translators: Error when the plan chosen on a subscription form has no fixed price
+#: inc/Forms/Validators/SubscriptionFormValidator.php:56
+#: inc/Stripe.php:3381
+msgid "This plan is not available. Please choose another plan."
+msgstr ""
+
 #. translators: Form field validation error message when the subscription quantity is not allowed
-#: inc/Forms/Validators/SubscriptionFormValidator.php:60
+#: inc/Forms/Validators/SubscriptionFormValidator.php:77
 msgid "Please enter a valid subscription quantity."
 msgstr ""
 
 #. translators: %d: minimum subscription quantity
-#: inc/Forms/Validators/SubscriptionFormValidator.php:69
+#: inc/Forms/Validators/SubscriptionFormValidator.php:86
 #, php-format
 msgid "Subscription quantity is less than the minimum quantity of %d."
 msgstr ""
 
 #. translators: %d: maximum subscription quantity
-#: inc/Forms/Validators/SubscriptionFormValidator.php:76
+#: inc/Forms/Validators/SubscriptionFormValidator.php:93
 #, php-format
 msgid "Subscription quantity is greater than the maximum quantity of %d."
 msgstr ""
@@ -4142,7 +4233,7 @@ msgstr ""
 
 #. translators: Button label for entering a payment amount manually (think donation form)
 #: inc/Forms/Views/DonationFormView.php:327
-#: inc/Forms/Views/PaymentFormView.php:340
+#: inc/Forms/Views/PaymentFormView.php:362
 #: templates/admin/partials/wpfs-form-component-coupon.php:10
 msgid "Other"
 msgstr ""
@@ -4153,88 +4244,88 @@ msgid "Enter coupon code"
 msgstr ""
 
 #. translators: Tooltip label for the coupon code field
-#: inc/Forms/Views/FormView.php:151
+#: inc/Forms/Views/FormView.php:152
 msgid "Apply a coupon or promotional code for a discount to your subscription or payment"
 msgstr ""
 
 #. translators: Option label for the default option of the country selector dropdown
-#: inc/Forms/Views/FormView.php:476
+#: inc/Forms/Views/FormView.php:477
 msgid "Select country"
 msgstr ""
 
 #. translators: Option label for the default option of the country selector dropdown
-#: inc/Forms/Views/FormView.php:524
+#: inc/Forms/Views/FormView.php:525
 msgid "Select state"
 msgstr ""
 
 #. translators: Label for a checkbox which controls whether billing and shipping address can be entered separately
-#: inc/Forms/Views/FormView.php:582
+#: inc/Forms/Views/FormView.php:583
 msgid "Same billing and shipping address"
 msgstr ""
 
 #. translators: Form field label for the billing name
-#: inc/Forms/Views/FormView.php:625
+#: inc/Forms/Views/FormView.php:626
 #: inc/Macros/MacroHelperTools.php:54
 msgid "Billing name"
 msgstr ""
 
 #. translators: Form field label for the billing address
-#: inc/Forms/Views/FormView.php:636
+#: inc/Forms/Views/FormView.php:637
 msgid "Billing address street"
 msgstr ""
 
 #. translators: Form field label for the billing address line 2
-#: inc/Forms/Views/FormView.php:647
+#: inc/Forms/Views/FormView.php:648
 #: inc/Macros/MacroHelperTools.php:56
 msgid "Billing address line 2"
 msgstr ""
 
 #. translators: Form field label for the postal code of the billing address
 #. translators: Form field label for the postal code of the shipping address
-#: inc/Forms/Views/FormView.php:658
-#: inc/Forms/Views/FormView.php:771
+#: inc/Forms/Views/FormView.php:659
+#: inc/Forms/Views/FormView.php:772
 #: inc/Forms/Views/FormViewInlineTaxAddOn.php:55
 msgid "Postal code"
 msgstr ""
 
 #. translators: Form field label for the state of the billing address
 #. translators: Form field label for the state of the shipping address
-#: inc/Forms/Views/FormView.php:669
-#: inc/Forms/Views/FormView.php:677
-#: inc/Forms/Views/FormView.php:782
-#: inc/Forms/Views/FormView.php:790
+#: inc/Forms/Views/FormView.php:670
+#: inc/Forms/Views/FormView.php:678
+#: inc/Forms/Views/FormView.php:783
+#: inc/Forms/Views/FormView.php:791
 #: inc/Forms/Views/FormViewInlineTaxAddOn.php:45
 msgid "State"
 msgstr ""
 
 #. translators: Form field label for the city of the billing address
 #. translators: Form field label for the city of the shipping address
-#: inc/Forms/Views/FormView.php:699
-#: inc/Forms/Views/FormView.php:812
+#: inc/Forms/Views/FormView.php:700
+#: inc/Forms/Views/FormView.php:813
 msgid "City"
 msgstr ""
 
 #. translators: Form field label for the country of the billing address
 #. translators: Form field label for the country of the shipping address
-#: inc/Forms/Views/FormView.php:710
-#: inc/Forms/Views/FormView.php:823
+#: inc/Forms/Views/FormView.php:711
+#: inc/Forms/Views/FormView.php:824
 #: inc/Forms/Views/FormViewInlineTaxAddOn.php:35
 msgid "Country"
 msgstr ""
 
 #. translators: Form field label for the shipping name
-#: inc/Forms/Views/FormView.php:738
+#: inc/Forms/Views/FormView.php:739
 #: inc/Macros/MacroHelperTools.php:62
 msgid "Shipping name"
 msgstr ""
 
 #. translators: Form field label for the shipping address
-#: inc/Forms/Views/FormView.php:749
+#: inc/Forms/Views/FormView.php:750
 msgid "Shipping address street"
 msgstr ""
 
 #. translators: Form field label for the shipping address line 2
-#: inc/Forms/Views/FormView.php:760
+#: inc/Forms/Views/FormView.php:761
 #: inc/Macros/MacroHelperTools.php:64
 msgid "Shipping address line 2"
 msgstr ""
@@ -4254,7 +4345,7 @@ msgstr ""
 #: templates/admin/partials/wpfs-edit-form-checkout-payment.php:46
 #: templates/admin/partials/wpfs-edit-form-inline-payment.php:75
 #: templates/admin/partials/wpfs-edit-form-pane-payment-subscription.php:17
-#: assets/js/wpfs.js:227
+#: assets/js/wpfs.js:233
 msgid "Tax"
 msgstr ""
 
@@ -4274,18 +4365,18 @@ msgid "Card info"
 msgstr ""
 
 #. translators: Form field label for selecting a one-time payment amount
-#: inc/Forms/Views/PaymentFormView.php:266
+#: inc/Forms/Views/PaymentFormView.php:288
 msgid "Product"
 msgstr ""
 
 #. translators: Form field label for the plan selector
-#: inc/Forms/Views/SubscriptionFormView.php:59
+#: inc/Forms/Views/SubscriptionFormView.php:60
 msgid "Choose subscription plan"
 msgstr ""
 
 #. translators: Form field label for subscription quantity
 #. translators: Field label for changing subscription quantity
-#: inc/Forms/Views/SubscriptionFormView.php:68
+#: inc/Forms/Views/SubscriptionFormView.php:69
 #: templates/customer-portal/wpfs-customer-portal.php:207
 msgid "Subscription quantity"
 msgstr ""
@@ -5360,543 +5451,543 @@ msgstr ""
 msgid "Zimbabwe"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1329
+#: inc/Locale/Currencies.php:1491
 msgid "United Arab Emirates Dirham"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1330
+#: inc/Locale/Currencies.php:1492
 msgid "Afghan Afghani"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1331
+#: inc/Locale/Currencies.php:1493
 msgid "Albanian Lek"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1332
+#: inc/Locale/Currencies.php:1494
 msgid "Armenian Dram"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1333
+#: inc/Locale/Currencies.php:1495
 msgid "Netherlands Antillean Gulden"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1334
+#: inc/Locale/Currencies.php:1496
 msgid "Angolan Kwanza"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1335
+#: inc/Locale/Currencies.php:1497
 msgid "Argentine Peso"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1336
+#: inc/Locale/Currencies.php:1498
 msgid "Australian Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1337
+#: inc/Locale/Currencies.php:1499
 msgid "Aruban Florin"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1338
+#: inc/Locale/Currencies.php:1500
 msgid "Azerbaijani Manat"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1339
+#: inc/Locale/Currencies.php:1501
 msgid "Bosnia & Herzegovina Convertible Mark"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1340
+#: inc/Locale/Currencies.php:1502
 msgid "Barbadian Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1341
+#: inc/Locale/Currencies.php:1503
 msgid "Bangladeshi Taka"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1342
+#: inc/Locale/Currencies.php:1504
 msgid "Bulgarian Lev"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1343
+#: inc/Locale/Currencies.php:1505
 msgid "Burundian Franc"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1344
+#: inc/Locale/Currencies.php:1506
 msgid "Bermudian Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1345
+#: inc/Locale/Currencies.php:1507
 msgid "Brunei Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1346
+#: inc/Locale/Currencies.php:1508
 msgid "Bolivian Boliviano"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1347
+#: inc/Locale/Currencies.php:1509
 msgid "Brazilian Real"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1348
+#: inc/Locale/Currencies.php:1510
 msgid "Bahamian Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1349
+#: inc/Locale/Currencies.php:1511
 msgid "Botswana Pula"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1350
+#: inc/Locale/Currencies.php:1512
 msgid "Belize Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1351
+#: inc/Locale/Currencies.php:1513
 msgid "Canadian Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1352
+#: inc/Locale/Currencies.php:1514
 msgid "Congolese Franc"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1353
+#: inc/Locale/Currencies.php:1515
 msgid "Swiss Franc"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1354
+#: inc/Locale/Currencies.php:1516
 msgid "Chilean Peso"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1355
+#: inc/Locale/Currencies.php:1517
 msgid "Chinese Renminbi Yuan"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1356
+#: inc/Locale/Currencies.php:1518
 msgid "Colombian Peso"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1357
+#: inc/Locale/Currencies.php:1519
 msgid "Costa Rican Colón"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1358
+#: inc/Locale/Currencies.php:1520
 msgid "Cape Verdean Escudo"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1359
+#: inc/Locale/Currencies.php:1521
 msgid "Czech Koruna"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1360
+#: inc/Locale/Currencies.php:1522
 msgid "Djiboutian Franc"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1361
+#: inc/Locale/Currencies.php:1523
 msgid "Danish Krone"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1362
+#: inc/Locale/Currencies.php:1524
 msgid "Dominican Peso"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1363
+#: inc/Locale/Currencies.php:1525
 msgid "Algerian Dinar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1364
+#: inc/Locale/Currencies.php:1526
 msgid "Egyptian Pound"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1365
+#: inc/Locale/Currencies.php:1527
 msgid "Ethiopian Birr"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1366
+#: inc/Locale/Currencies.php:1528
 msgid "Euro"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1367
+#: inc/Locale/Currencies.php:1529
 msgid "Fijian Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1368
+#: inc/Locale/Currencies.php:1530
 msgid "Falkland Islands Pound"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1369
+#: inc/Locale/Currencies.php:1531
 msgid "British Pound"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1370
+#: inc/Locale/Currencies.php:1532
 msgid "Georgian Lari"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1371
+#: inc/Locale/Currencies.php:1533
 msgid "Gibraltar Pound"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1372
+#: inc/Locale/Currencies.php:1534
 msgid "Gambian Dalasi"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1373
+#: inc/Locale/Currencies.php:1535
 msgid "Guinean Franc"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1374
+#: inc/Locale/Currencies.php:1536
 msgid "Guatemalan Quetzal"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1375
+#: inc/Locale/Currencies.php:1537
 msgid "Guyanese Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1376
+#: inc/Locale/Currencies.php:1538
 msgid "Hong Kong Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1377
+#: inc/Locale/Currencies.php:1539
 msgid "Honduran Lempira"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1378
+#: inc/Locale/Currencies.php:1540
 msgid "Croatian Kuna"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1379
+#: inc/Locale/Currencies.php:1541
 msgid "Haitian Gourde"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1380
+#: inc/Locale/Currencies.php:1542
 msgid "Hungarian Forint"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1381
+#: inc/Locale/Currencies.php:1543
 msgid "Indonesian Rupiah"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1382
+#: inc/Locale/Currencies.php:1544
 msgid "Israeli New Sheqel"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1383
+#: inc/Locale/Currencies.php:1545
 msgid "Indian Rupee"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1384
+#: inc/Locale/Currencies.php:1546
 msgid "Icelandic Króna"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1385
+#: inc/Locale/Currencies.php:1547
 msgid "Jamaican Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1386
+#: inc/Locale/Currencies.php:1548
 msgid "Japanese Yen"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1387
+#: inc/Locale/Currencies.php:1549
 msgid "Kenyan Shilling"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1388
+#: inc/Locale/Currencies.php:1550
 msgid "Kyrgyzstani Som"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1389
+#: inc/Locale/Currencies.php:1551
 msgid "Cambodian Riel"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1390
+#: inc/Locale/Currencies.php:1552
 msgid "Comorian Franc"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1391
+#: inc/Locale/Currencies.php:1553
 msgid "South Korean Won"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1392
+#: inc/Locale/Currencies.php:1554
 msgid "Cayman Islands Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1393
+#: inc/Locale/Currencies.php:1555
 msgid "Kazakhstani Tenge"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1394
+#: inc/Locale/Currencies.php:1556
 msgid "Lao Kip"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1395
+#: inc/Locale/Currencies.php:1557
 msgid "Lebanese Pound"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1396
+#: inc/Locale/Currencies.php:1558
 msgid "Sri Lankan Rupee"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1397
+#: inc/Locale/Currencies.php:1559
 msgid "Liberian Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1398
+#: inc/Locale/Currencies.php:1560
 msgid "Lesotho Loti"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1399
+#: inc/Locale/Currencies.php:1561
 msgid "Moroccan Dirham"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1400
+#: inc/Locale/Currencies.php:1562
 msgid "Moldovan Leu"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1401
+#: inc/Locale/Currencies.php:1563
 msgid "Malagasy Ariary"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1402
+#: inc/Locale/Currencies.php:1564
 msgid "Macedonian Denar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1403
+#: inc/Locale/Currencies.php:1565
 msgid "Mongolian Tögrög"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1404
+#: inc/Locale/Currencies.php:1566
 msgid "Macanese Pataca"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1405
+#: inc/Locale/Currencies.php:1567
 msgid "Mauritanian Ouguiya"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1406
+#: inc/Locale/Currencies.php:1568
 msgid "Mauritian Rupee"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1407
+#: inc/Locale/Currencies.php:1569
 msgid "Maldivian Rufiyaa"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1408
+#: inc/Locale/Currencies.php:1570
 msgid "Malawian Kwacha"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1409
+#: inc/Locale/Currencies.php:1571
 msgid "Mexican Peso"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1410
+#: inc/Locale/Currencies.php:1572
 msgid "Malaysian Ringgit"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1411
+#: inc/Locale/Currencies.php:1573
 msgid "Mozambican Metical"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1412
+#: inc/Locale/Currencies.php:1574
 msgid "Namibian Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1413
+#: inc/Locale/Currencies.php:1575
 msgid "Nigerian Naira"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1414
+#: inc/Locale/Currencies.php:1576
 msgid "Nicaraguan Córdoba"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1415
+#: inc/Locale/Currencies.php:1577
 msgid "Norwegian Krone"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1416
+#: inc/Locale/Currencies.php:1578
 msgid "Nepalese Rupee"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1417
+#: inc/Locale/Currencies.php:1579
 msgid "New Zealand Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1418
+#: inc/Locale/Currencies.php:1580
 msgid "Panamanian Balboa"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1419
+#: inc/Locale/Currencies.php:1581
 msgid "Peruvian Nuevo Sol"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1420
+#: inc/Locale/Currencies.php:1582
 msgid "Papua New Guinean Kina"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1421
+#: inc/Locale/Currencies.php:1583
 msgid "Philippine Peso"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1422
+#: inc/Locale/Currencies.php:1584
 msgid "Pakistani Rupee"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1423
+#: inc/Locale/Currencies.php:1585
 msgid "Polish Złoty"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1424
+#: inc/Locale/Currencies.php:1586
 msgid "Paraguayan Guaraní"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1425
+#: inc/Locale/Currencies.php:1587
 msgid "Qatari Riyal"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1426
+#: inc/Locale/Currencies.php:1588
 msgid "Romanian Leu"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1427
+#: inc/Locale/Currencies.php:1589
 msgid "Serbian Dinar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1428
+#: inc/Locale/Currencies.php:1590
 msgid "Russian Ruble"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1429
+#: inc/Locale/Currencies.php:1591
 msgid "Rwandan Franc"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1430
+#: inc/Locale/Currencies.php:1592
 msgid "Saudi Riyal"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1431
+#: inc/Locale/Currencies.php:1593
 msgid "Solomon Islands Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1432
+#: inc/Locale/Currencies.php:1594
 msgid "Seychellois Rupee"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1433
+#: inc/Locale/Currencies.php:1595
 msgid "Swedish Krona"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1434
+#: inc/Locale/Currencies.php:1596
 msgid "Singapore Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1435
+#: inc/Locale/Currencies.php:1597
 msgid "Saint Helenian Pound"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1436
+#: inc/Locale/Currencies.php:1598
 msgid "Sierra Leonean Leone"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1437
+#: inc/Locale/Currencies.php:1599
 msgid "Somali Shilling"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1438
+#: inc/Locale/Currencies.php:1600
 msgid "São Tomé and Príncipe Dobra"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1439
+#: inc/Locale/Currencies.php:1601
 msgid "Surinamese Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1440
+#: inc/Locale/Currencies.php:1602
 msgid "Salvadoran Colón"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1441
+#: inc/Locale/Currencies.php:1603
 msgid "Swazi Lilangeni"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1442
+#: inc/Locale/Currencies.php:1604
 msgid "Thai Baht"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1443
+#: inc/Locale/Currencies.php:1605
 msgid "Tajikistani Somoni"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1444
+#: inc/Locale/Currencies.php:1606
 msgid "Tongan Paʻanga"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1445
+#: inc/Locale/Currencies.php:1607
 msgid "Turkish Lira"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1446
+#: inc/Locale/Currencies.php:1608
 msgid "Trinidad and Tobago Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1447
+#: inc/Locale/Currencies.php:1609
 msgid "New Taiwan Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1448
+#: inc/Locale/Currencies.php:1610
 msgid "Tanzanian Shilling"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1449
+#: inc/Locale/Currencies.php:1611
 msgid "Ukrainian Hryvnia"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1450
+#: inc/Locale/Currencies.php:1612
 msgid "Ugandan Shilling"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1451
+#: inc/Locale/Currencies.php:1613
 msgid "United States Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1452
+#: inc/Locale/Currencies.php:1614
 msgid "Uruguayan Peso"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1453
+#: inc/Locale/Currencies.php:1615
 msgid "Uzbekistani Som"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1454
+#: inc/Locale/Currencies.php:1616
 msgid "Vietnamese Đồng"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1455
+#: inc/Locale/Currencies.php:1617
 msgid "Vanuatu Vatu"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1456
+#: inc/Locale/Currencies.php:1618
 msgid "Samoan Tala"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1457
+#: inc/Locale/Currencies.php:1619
 msgid "Central African Cfa Franc"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1458
+#: inc/Locale/Currencies.php:1620
 msgid "East Caribbean Dollar"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1459
+#: inc/Locale/Currencies.php:1621
 msgid "West African Cfa Franc"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1460
+#: inc/Locale/Currencies.php:1622
 msgid "Cfp Franc"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1461
+#: inc/Locale/Currencies.php:1623
 msgid "Yemeni Rial"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1462
+#: inc/Locale/Currencies.php:1624
 msgid "South African Rand"
 msgstr ""
 
-#: inc/Locale/Currencies.php:1463
+#: inc/Locale/Currencies.php:1625
 msgid "Zambian Kwacha"
 msgstr ""
 
@@ -6112,9 +6203,9 @@ msgstr ""
 #. translators: Daily recurring price label. %1$s: Price.
 #. translators: Daily recurring price label. %1$s: formatted price amount.
 #: inc/Locale/Localization.php:31
-#: assets/js/wpfs-admin.js:4182
-#: assets/js/wpfs.js:6823
-#, php-format,js-format
+#: assets/js/wpfs-admin.js:4204
+#: assets/js/wpfs.js:6989
+#, js-format,php-format
 msgid "%1$s / day"
 msgstr ""
 
@@ -6122,9 +6213,9 @@ msgstr ""
 #. translators: Recurring price label for prices charged every x days. %1$s: Price, %2$d: Frequency in days.
 #. translators: Recurring price label for prices charged every x days. %1$s: formatted price amount, %2$d: number of days between charges.
 #: inc/Locale/Localization.php:37
-#: assets/js/wpfs-admin.js:4187
-#: assets/js/wpfs.js:6828
-#, php-format,js-format
+#: assets/js/wpfs-admin.js:4209
+#: assets/js/wpfs.js:6994
+#, js-format,php-format
 msgid "%1$s / %2$d day"
 msgid_plural "%1$s / %2$d days"
 msgstr[0] ""
@@ -6134,9 +6225,9 @@ msgstr[1] ""
 #. translators: Weekly recurring price label. %1$s: Price.
 #. translators: Weekly recurring price label. %1$s: formatted price amount.
 #: inc/Locale/Localization.php:48
-#: assets/js/wpfs-admin.js:4200
-#: assets/js/wpfs.js:6839
-#, php-format,js-format
+#: assets/js/wpfs-admin.js:4222
+#: assets/js/wpfs.js:7005
+#, js-format,php-format
 msgid "%1$s / week"
 msgstr ""
 
@@ -6144,9 +6235,9 @@ msgstr ""
 #. translators: Recurring price label for prices charged every x weeks. %1$s: Price, %2$d: Frequency in weeks.
 #. translators: Recurring price label for prices charged every x weeks. %1$s: formatted price amount, %2$d: number of weeks between charges.
 #: inc/Locale/Localization.php:54
-#: assets/js/wpfs-admin.js:4205
-#: assets/js/wpfs.js:6844
-#, php-format,js-format
+#: assets/js/wpfs-admin.js:4227
+#: assets/js/wpfs.js:7010
+#, js-format,php-format
 msgid "%1$s / %2$d week"
 msgid_plural "%1$s / %2$d weeks"
 msgstr[0] ""
@@ -6156,9 +6247,9 @@ msgstr[1] ""
 #. translators: Monthly recurring price label. %1$s: Price.
 #. translators: Monthly recurring price label. %1$s: formatted price amount.
 #: inc/Locale/Localization.php:65
-#: assets/js/wpfs-admin.js:4218
-#: assets/js/wpfs.js:6855
-#, php-format,js-format
+#: assets/js/wpfs-admin.js:4240
+#: assets/js/wpfs.js:7021
+#, js-format,php-format
 msgid "%1$s / month"
 msgstr ""
 
@@ -6166,9 +6257,9 @@ msgstr ""
 #. translators: Recurring price label for prices charged every x months. %1$s: Price, %2$d: Frequency in months.
 #. translators: Recurring price label for prices charged every x months. %1$s: formatted price amount, %2$d: number of months between charges.
 #: inc/Locale/Localization.php:72
-#: assets/js/wpfs-admin.js:4223
-#: assets/js/wpfs.js:6860
-#, php-format,js-format
+#: assets/js/wpfs-admin.js:4245
+#: assets/js/wpfs.js:7026
+#, js-format,php-format
 msgid "%1$s / %2$d month"
 msgid_plural "%1$s / %2$d months"
 msgstr[0] ""
@@ -6178,9 +6269,9 @@ msgstr[1] ""
 #. translators: Annual recurring price label. %1$s: Price.
 #. translators: Annual recurring price label. %1$s: formatted price amount.
 #: inc/Locale/Localization.php:84
-#: assets/js/wpfs-admin.js:4236
-#: assets/js/wpfs.js:6871
-#, php-format,js-format
+#: assets/js/wpfs-admin.js:4258
+#: assets/js/wpfs.js:7037
+#, js-format,php-format
 msgid "%1$s / year"
 msgstr ""
 
@@ -6188,9 +6279,9 @@ msgstr ""
 #. translators: Recurring price label for prices charged every x years. %1$s: Price, %2$d: Frequency in years.
 #. translators: Recurring price label for prices charged every x years. %1$s: formatted price amount, %2$d: number of years between charges.
 #: inc/Locale/Localization.php:90
-#: assets/js/wpfs-admin.js:4241
-#: assets/js/wpfs.js:6876
-#, php-format,js-format
+#: assets/js/wpfs-admin.js:4263
+#: assets/js/wpfs.js:7042
+#, js-format,php-format
 msgid "%1$s / %2$d year"
 msgid_plural "%1$s / %2$d years"
 msgstr[0] ""
@@ -6542,7 +6633,7 @@ msgstr ""
 msgid "Payment %s needs review"
 msgstr ""
 
-#: inc/Main.php:700
+#: inc/Main.php:716
 msgid "Form does not exist."
 msgstr ""
 
@@ -6782,7 +6873,7 @@ msgstr ""
 
 #. translators: Product name of the custom amount entered by the customer
 #: inc/Pricing/PaymentPriceCalculator.php:53
-#: assets/js/wpfs.js:207
+#: assets/js/wpfs.js:213
 msgid "Other amount"
 msgstr ""
 
@@ -6803,148 +6894,152 @@ msgstr ""
 msgid "Setup fee"
 msgstr ""
 
-#: inc/Stripe.php:192
+#: inc/Stripe.php:215
 msgid "Stripe client is not initialized."
 msgstr ""
 
+#: inc/Stripe.php:281
+msgid "The request to the WP Full Pay platform was refused before it was sent."
+msgstr ""
+
 #. translators: %s: JSON encoding error message
-#: inc/Stripe.php:298
+#: inc/Stripe.php:326
 #, php-format
 msgid "Error while encoding the payload: %s"
 msgstr ""
 
 #. translators: %s: transport error message
-#: inc/Stripe.php:323
+#: inc/Stripe.php:351
 #, php-format
 msgid "API request failed: %s"
 msgstr ""
 
-#: inc/Stripe.php:341
+#: inc/Stripe.php:369
 msgid "Unknown error"
 msgstr ""
 
 #. translators: %1$s: context reported by the API, %2$s: error message
-#: inc/Stripe.php:350
+#: inc/Stripe.php:378
 #, php-format
 msgid "API error (%1$s): %2$s"
 msgstr ""
 
 #. translators: %s: error message
-#: inc/Stripe.php:362
+#: inc/Stripe.php:390
 #, php-format
 msgid "API error: %s"
 msgstr ""
 
 #. translators: Validation error message for a card number without a CVC code
-#: inc/Stripe.php:504
+#: inc/Stripe.php:536
 msgid "Please enter a CVC code"
 msgstr ""
 
 #. translators: %s: Stripe price ID
-#: inc/Stripe.php:559
+#: inc/Stripe.php:591
 #, php-format
 msgid "Recurring price with id '%s' doesn't exist."
 msgstr ""
 
-#: inc/Stripe.php:751
-#: inc/Stripe.php:994
-#: inc/Stripe.php:1175
-#: inc/Stripe.php:1570
-#: inc/Stripe.php:3848
-#: inc/Stripe.php:3890
+#: inc/Stripe.php:782
+#: inc/Stripe.php:1025
+#: inc/Stripe.php:1206
+#: inc/Stripe.php:1680
+#: inc/Stripe.php:3994
+#: inc/Stripe.php:4036
 msgid "Stripe client is not initialized"
 msgstr ""
 
 #. translators: message for Stripe error code 'invalid_number'
-#: inc/Stripe.php:821
+#: inc/Stripe.php:852
 msgid "Your card number is invalid."
 msgstr ""
 
 #. translators: message for Stripe error code 'invalid_expiry_month'
-#: inc/Stripe.php:824
+#: inc/Stripe.php:855
 msgid "Your card's expiration month is invalid."
 msgstr ""
 
 #. translators: message for Stripe error code 'invalid_expiry_year'
-#: inc/Stripe.php:827
+#: inc/Stripe.php:858
 msgid "Your card's expiration year is invalid."
 msgstr ""
 
 #. translators: message for Stripe error code 'invalid_cvc'
-#: inc/Stripe.php:830
+#: inc/Stripe.php:861
 msgid "Your card's security code is invalid."
 msgstr ""
 
 #. translators: message for Stripe error code 'incorrect_number'
-#: inc/Stripe.php:833
+#: inc/Stripe.php:864
 msgid "Your card number is incorrect."
 msgstr ""
 
 #. translators: message for Stripe error code 'expired_card'
-#: inc/Stripe.php:836
+#: inc/Stripe.php:867
 msgid "Your card has expired."
 msgstr ""
 
 #. translators: message for Stripe error code 'incorrect_cvc'
-#: inc/Stripe.php:839
+#: inc/Stripe.php:870
 msgid "Your card's security code is incorrect."
 msgstr ""
 
 #. translators: message for Stripe error code 'incorrect_zip'
-#: inc/Stripe.php:842
+#: inc/Stripe.php:873
 msgid "Your card's zip code failed validation."
 msgstr ""
 
 #. translators: message for Stripe error code 'card_declined'
-#: inc/Stripe.php:845
+#: inc/Stripe.php:876
 msgid "Your card was declined."
 msgstr ""
 
 #. translators: message for Stripe error code 'missing'
-#: inc/Stripe.php:848
+#: inc/Stripe.php:879
 msgid "There is no card on a customer that is being charged."
 msgstr ""
 
 #. translators: message for Stripe error code 'processing_error'
-#: inc/Stripe.php:851
+#: inc/Stripe.php:882
 msgid "An error occurred while processing your card."
 msgstr ""
 
 #. translators: Stripe error message 'Missing payment information'
-#: inc/Stripe.php:854
+#: inc/Stripe.php:885
 msgid "Missing payment information"
 msgstr ""
 
 #. translators: Stripe error message 'Could not find payment information'
-#: inc/Stripe.php:857
+#: inc/Stripe.php:888
 msgid "Could not find payment information"
 msgstr ""
 
 #. translators: Error message displayed when subscriber tries to set a quantity for a subscription which is beyond allowed value
 #. translators: Error message displayed when subscriber tries to set a quantity for a subscription which is over allowed value
-#: inc/Stripe.php:3135
-#: inc/Stripe.php:3147
+#: inc/Stripe.php:3249
+#: inc/Stripe.php:3261
 #, php-format
 msgid "Subscription quantity '%d' is not allowed for this subscription!"
 msgstr ""
 
 #. translators: Error message displayed when subscriber tries to set a quantity for a subscription where quantity other than one is not allowed.
-#: inc/Stripe.php:3164
+#: inc/Stripe.php:3278
 msgid "Quantity update is not allowed for this subscription!"
 msgstr ""
 
 #. translators: Error when a subscription update request has no valid plan or quantity
-#: inc/Stripe.php:3216
+#: inc/Stripe.php:3330
 msgid "Invalid parameters!"
 msgstr ""
 
 #. translators: Error message displayed when the plan of a subscription with several products is to be changed
-#: inc/Stripe.php:3239
+#: inc/Stripe.php:3353
 msgid "The plan of this subscription cannot be changed because it has several products."
 msgstr ""
 
 #. translators: Error message displayed when the plan a subscription is changed to is not found. p1: Plan identifier
-#: inc/Stripe.php:3259
+#: inc/Stripe.php:3373
 #, php-format
 msgid "Plan '%s' not found!"
 msgstr ""
@@ -7046,14 +7141,14 @@ msgstr ""
 
 #. translators: Banner title of a hidden field's validation error
 #. translators: Title of the banner listing field validation errors
-#: inc/Utils.php:875
+#: inc/Utils.php:872
 #: assets/js/wpfs-admin.js:36
 msgid "Field validation error"
 msgstr ""
 
 #. translators: Banner title of a validation error which is not field specific
 #. translators: Title of the banner listing form-level errors
-#: inc/Utils.php:881
+#: inc/Utils.php:878
 #: assets/js/wpfs-admin.js:39
 msgid "Form error"
 msgstr ""
@@ -7157,7 +7252,7 @@ msgstr ""
 msgid "Select or upload image"
 msgstr ""
 
-#. translators: Button label for discarding card update
+#. translators: Button label for updating the card stored in Stripe
 #: templates/admin/partials/wpfs-form-component-checkout-product-image.php:13
 #: templates/admin/partials/wpfs-form-component-custom-fields.php:187
 #: templates/admin/partials/wpfs-form-component-payment-products.php:77
@@ -7170,7 +7265,7 @@ msgstr ""
 #: templates/admin/partials/wpfs-form-component-tax-rates.php:68
 #: templates/admin/partials/wpfs-settings-email-templates.php:96
 #: templates/admin/wpfs-create-form.php:86
-#: templates/admin/wpfs-forms.php:185
+#: templates/admin/wpfs-forms.php:186
 #: templates/customer-portal/wpfs-customer-portal.php:62
 msgid "Discard"
 msgstr ""
@@ -7232,7 +7327,7 @@ msgid "Edit"
 msgstr ""
 
 #: templates/admin/partials/wpfs-form-component-custom-fields.php:81
-#: templates/admin/wpfs-forms.php:123
+#: templates/admin/wpfs-forms.php:124
 msgid "Delete"
 msgstr ""
 
@@ -7242,7 +7337,7 @@ msgstr ""
 
 #: templates/admin/partials/wpfs-form-component-custom-fields.php:91
 #: templates/admin/partials/wpfs-form-component-webhook.php:42
-#: assets/js/wpfs-admin.js:6402
+#: assets/js/wpfs-admin.js:6424
 msgid "Value"
 msgstr ""
 
@@ -7697,7 +7792,7 @@ msgid "Headers"
 msgstr ""
 
 #: templates/admin/partials/wpfs-form-component-webhook.php:41
-#: assets/js/wpfs-admin.js:6397
+#: assets/js/wpfs-admin.js:6419
 msgid "Key"
 msgstr ""
 
@@ -7728,7 +7823,7 @@ msgstr ""
 
 #. translators: Title of the 'Preview form' dialog
 #: templates/admin/partials/wpfs-header-block-preview.php:24
-#: templates/admin/wpfs-forms.php:111
+#: templates/admin/wpfs-forms.php:112
 #: assets/js/wpfs-admin.js:42
 msgid "Preview Form"
 msgstr ""
@@ -7897,7 +7992,7 @@ msgstr ""
 
 #: templates/admin/partials/wpfs-settings-email-templates.php:117
 #: templates/admin/partials/wpfs-settings-stripe-dialogs.php:58
-#: templates/admin/wpfs-forms.php:167
+#: templates/admin/wpfs-forms.php:168
 #: templates/admin/wpfs-settings-logs.php:117
 #: templates/admin/wpfs-transactions.php:88
 msgid "Close"
@@ -8116,7 +8211,7 @@ msgstr ""
 #: templates/admin/partials/wpfs-transactions-payments.php:15
 #: templates/admin/partials/wpfs-transactions-saved-cards.php:12
 #: templates/admin/partials/wpfs-transactions-subscriptions.php:15
-#: templates/admin/wpfs-forms.php:18
+#: templates/admin/wpfs-forms.php:19
 msgid "Search..."
 msgstr ""
 
@@ -8128,7 +8223,7 @@ msgstr ""
 #: templates/admin/partials/wpfs-transactions-saved-cards.php:66
 #: templates/admin/partials/wpfs-transactions-subscriptions.php:31
 #: templates/admin/partials/wpfs-transactions-subscriptions.php:95
-#: templates/admin/wpfs-forms.php:24
+#: templates/admin/wpfs-forms.php:25
 msgid "Mode:"
 msgstr ""
 
@@ -8138,7 +8233,7 @@ msgstr ""
 #: templates/admin/partials/wpfs-transactions-saved-cards.php:19
 #: templates/admin/partials/wpfs-transactions-subscriptions.php:22
 #: templates/admin/partials/wpfs-transactions-subscriptions.php:32
-#: templates/admin/wpfs-forms.php:25
+#: templates/admin/wpfs-forms.php:26
 msgid "All"
 msgstr ""
 
@@ -8377,117 +8472,117 @@ msgstr ""
 msgid "Create your first form, and start accepting payments."
 msgstr ""
 
-#: templates/admin/wpfs-forms.php:36
+#: templates/admin/wpfs-forms.php:37
 msgid "Name / ID"
 msgstr ""
 
-#: templates/admin/wpfs-forms.php:37
+#: templates/admin/wpfs-forms.php:38
 msgid "Type / Layout"
 msgstr ""
 
-#: templates/admin/wpfs-forms.php:38
+#: templates/admin/wpfs-forms.php:39
 msgid "Last used"
 msgstr ""
 
-#: templates/admin/wpfs-forms.php:39
+#: templates/admin/wpfs-forms.php:40
 msgid "Shortcode"
 msgstr ""
 
-#: templates/admin/wpfs-forms.php:105
+#: templates/admin/wpfs-forms.php:106
 msgid "Edit Form"
 msgstr ""
 
-#: templates/admin/wpfs-forms.php:117
-#: templates/admin/wpfs-forms.php:183
-#: templates/admin/wpfs-forms.php:204
+#: templates/admin/wpfs-forms.php:118
+#: templates/admin/wpfs-forms.php:184
+#: templates/admin/wpfs-forms.php:205
 msgid "Clone"
 msgstr ""
 
 #. translators: Title of the 'Delete form' dialog
-#: templates/admin/wpfs-forms.php:146
-#: templates/admin/wpfs-forms.php:155
+#: templates/admin/wpfs-forms.php:147
+#: templates/admin/wpfs-forms.php:156
 #: assets/js/wpfs-admin.js:63
 msgid "Delete form"
 msgstr ""
 
-#: templates/admin/wpfs-forms.php:147
+#: templates/admin/wpfs-forms.php:148
 msgid "Keep form"
 msgstr ""
 
-#: templates/admin/wpfs-forms.php:152
+#: templates/admin/wpfs-forms.php:153
 msgid "After deleting this form, you will be able to find related payments, subscriptions, or customers in Stripe."
 msgstr ""
 
-#: templates/admin/wpfs-forms.php:172
-#: templates/admin/wpfs-forms.php:190
+#: templates/admin/wpfs-forms.php:173
+#: templates/admin/wpfs-forms.php:191
 msgid "Clone a form and all its settings."
 msgstr ""
 
-#: templates/admin/wpfs-forms.php:174
-#: templates/admin/wpfs-forms.php:192
+#: templates/admin/wpfs-forms.php:175
+#: templates/admin/wpfs-forms.php:193
 msgid "New form name"
 msgstr ""
 
-#: templates/admin/wpfs-forms.php:178
-#: templates/admin/wpfs-forms.php:196
+#: templates/admin/wpfs-forms.php:179
+#: templates/admin/wpfs-forms.php:197
 msgid "New form id"
 msgstr ""
 
-#: templates/admin/wpfs-forms.php:184
-#: templates/admin/wpfs-forms.php:202
+#: templates/admin/wpfs-forms.php:185
+#: templates/admin/wpfs-forms.php:203
 msgid "Clone & Edit"
 msgstr ""
 
-#: templates/admin/wpfs-reports.php:26
+#: templates/admin/wpfs-reports.php:27
 msgid "Date Range"
 msgstr ""
 
-#: templates/admin/wpfs-reports.php:30
+#: templates/admin/wpfs-reports.php:31
 msgid "Today"
 msgstr ""
 
-#: templates/admin/wpfs-reports.php:31
+#: templates/admin/wpfs-reports.php:32
 msgid "Yesterday"
 msgstr ""
 
-#: templates/admin/wpfs-reports.php:32
+#: templates/admin/wpfs-reports.php:33
 msgid "Last 7 Days"
 msgstr ""
 
-#: templates/admin/wpfs-reports.php:33
+#: templates/admin/wpfs-reports.php:34
 msgid "Last 30 Days"
 msgstr ""
 
-#: templates/admin/wpfs-reports.php:34
+#: templates/admin/wpfs-reports.php:35
 msgid "This Month"
 msgstr ""
 
-#: templates/admin/wpfs-reports.php:35
+#: templates/admin/wpfs-reports.php:36
 msgid "Last Month"
 msgstr ""
 
-#: templates/admin/wpfs-reports.php:36
+#: templates/admin/wpfs-reports.php:37
 msgid "Custom"
 msgstr ""
 
-#: templates/admin/wpfs-reports.php:42
+#: templates/admin/wpfs-reports.php:43
 msgid "Start Date"
 msgstr ""
 
-#: templates/admin/wpfs-reports.php:47
+#: templates/admin/wpfs-reports.php:48
 msgid "End Date"
 msgstr ""
 
-#: templates/admin/wpfs-reports.php:63
+#: templates/admin/wpfs-reports.php:64
 msgid "Filter"
 msgstr ""
 
-#: templates/admin/wpfs-reports.php:72
+#: templates/admin/wpfs-reports.php:73
 msgid "Ensure Webhooks are Properly Configured in Stripe"
 msgstr ""
 
 #. translators: %1$s: opening anchor tag, %2$s: closing anchor tag
-#: templates/admin/wpfs-reports.php:77
+#: templates/admin/wpfs-reports.php:78
 #, php-format
 msgid "To ensure that reports are accurately recorded, please make sure that webhooks are properly configured in Stripe. This allows Stripe to send notifications to WP Full Pay when events occur. For more information on setting up webhooks, see our %1$sSetting up webhooks guide%2$s."
 msgstr ""
@@ -8549,7 +8644,7 @@ msgstr ""
 #: templates/admin/wpfs-settings-logs.php:38
 #: templates/admin/wpfs-settings-logs.php:125
 #: templates/admin/wpfs-settings-logs.php:134
-#: assets/js/wpfs-admin.js:201
+#: assets/js/wpfs-admin.js:204
 msgid "Empty log"
 msgstr ""
 
@@ -9014,7 +9109,7 @@ msgid "No such price found. Please select the correct price from the WP Full Str
 msgstr ""
 
 #: templates/forms/wpfs-form-error.php:16
-#: assets/js/wpfs.js:244
+#: assets/js/wpfs.js:250
 msgid "An error occurred. Please contact the website administrator."
 msgstr ""
 
@@ -9022,7 +9117,7 @@ msgstr ""
 msgid "WP Full Pay shortcode error"
 msgstr ""
 
-#: templates/forms/wpfs-form-error.php:29
+#: templates/forms/wpfs-form-error.php:31
 msgid "Go to Settings"
 msgstr ""
 
@@ -9179,7 +9274,7 @@ msgstr ""
 #. translators: Validation error message for invalid payment amounts entered
 #. translators: Validation error message for an invalid donation amount entered
 #: assets/js/wpfs-admin.js:141
-#: assets/js/wpfs-admin.js:171
+#: assets/js/wpfs-admin.js:174
 msgid "Please enter a valid amount"
 msgstr ""
 
@@ -9199,139 +9294,139 @@ msgid "Please enter a number between 1 and 28"
 msgstr ""
 
 #. translators: Pricing label of a subscription plan. %1$s: Recurring amount, %2$s: One-time setup fee.
-#: assets/js/wpfs-admin.js:153
+#: assets/js/wpfs-admin.js:156
 #, js-format
 msgid "%1$s + %2$s setup fee"
 msgstr ""
 
 #. translators: Label describing subscriptions which are running till canceled
-#: assets/js/wpfs-admin.js:156
+#: assets/js/wpfs-admin.js:159
 msgid "Running until canceled"
 msgstr ""
 
 #. translators: Description of an inclusive tax rate. %1$s: Tax percentage, %2$s: Tax label (VAT, GST, Sales tax, etc).
-#: assets/js/wpfs-admin.js:159
+#: assets/js/wpfs-admin.js:162
 #, js-format
 msgid "%1$s%% %2$s (inclusive)"
 msgstr ""
 
 #. translators: Description of an exclusive tax rate. %1$s: Tax percentage, %2$s: Tax label (VAT, GST, Sales tax, etc).
-#: assets/js/wpfs-admin.js:162
+#: assets/js/wpfs-admin.js:165
 #, js-format
 msgid "%1$s%% %2$s (exclusive)"
 msgstr ""
 
 #. translators: Validation error message for an empty donation amount
-#: assets/js/wpfs-admin.js:168
+#: assets/js/wpfs-admin.js:171
 msgid "Please enter a donation amount"
 msgstr ""
 
 #. translators: Validation error message for a donation amount which is not a whole number
-#: assets/js/wpfs-admin.js:174
+#: assets/js/wpfs-admin.js:177
 msgid "Please enter a number without decimal separator"
 msgstr ""
 
 #. translators: Title of the 'Delete suggested donation amount' dialog
-#: assets/js/wpfs-admin.js:177
+#: assets/js/wpfs-admin.js:180
 msgid "Delete suggested donation amount"
 msgstr ""
 
 #. translators: Confirmation message displayed before deleting a suggested donation amount. %s: The donation amount to be deleted.
-#: assets/js/wpfs-admin.js:180
+#: assets/js/wpfs-admin.js:183
 #, js-format
 msgid "Are you sure you'd like to delete donation amount '%s' ?"
 msgstr ""
 
 #. translators: Title of the 'Reset email template' dialog
-#: assets/js/wpfs-admin.js:183
+#: assets/js/wpfs-admin.js:186
 msgid "Reset email template"
 msgstr ""
 
 #. translators: Confirmation message displayed in the 'Reset email template' dialog
-#: assets/js/wpfs-admin.js:186
+#: assets/js/wpfs-admin.js:189
 msgid "Are you sure you'd like to reset the email template?"
 msgstr ""
 
 #. translators: Title of the 'Send test email' dialog
-#: assets/js/wpfs-admin.js:189
+#: assets/js/wpfs-admin.js:192
 msgid "Send test email"
 msgstr ""
 
 #. translators: Error message displayed when no email is entered in the 'Send test email' dialog
-#: assets/js/wpfs-admin.js:192
+#: assets/js/wpfs-admin.js:195
 msgid "Please enter at least one email address"
 msgstr ""
 
 #. translators: Error message displayed when an invalid email address is entered in the 'Send test email' dialog. %s: the invalid email address.
-#: assets/js/wpfs-admin.js:195
+#: assets/js/wpfs-admin.js:198
 #, js-format
 msgid "Email address %s is invalid"
 msgstr ""
 
 #. translators: Error message displayed when the license key is invalid
-#: assets/js/wpfs-admin.js:198
+#: assets/js/wpfs-admin.js:201
 msgid "License Error"
 msgstr ""
 
 #. translators: Confirmation message of the 'Empty log' dialog
-#: assets/js/wpfs-admin.js:204
+#: assets/js/wpfs-admin.js:207
 msgid "Are you sure you'd like to delete all log entries?"
 msgstr ""
 
 #. translators: Banner message displayed when a webhook URL is copied to the clipboard
-#: assets/js/wpfs-admin.js:207
+#: assets/js/wpfs-admin.js:210
 msgid "Webhook URL copied to clipboard."
 msgstr ""
 
 #. translators: Error message when a custom field already has the most options allowed. %d: maximum number of options.
-#: assets/js/wpfs-admin.js:2665
+#: assets/js/wpfs-admin.js:2668
 #, js-format
 msgid "You can add at most %d option"
 msgid_plural "You can add at most %d options"
 msgstr[0] ""
 msgstr[1] ""
 
-#: assets/js/wpfs-admin.js:2756
+#: assets/js/wpfs-admin.js:2759
 msgid "Please enter a title"
 msgstr ""
 
-#: assets/js/wpfs-admin.js:2764
+#: assets/js/wpfs-admin.js:2767
 msgid "Please enter HTML content"
 msgstr ""
 
-#: assets/js/wpfs-admin.js:2776
+#: assets/js/wpfs-admin.js:2779
 msgid "Please enter field label"
 msgstr ""
 
 #. translators: Validation error when a custom field label is too long. %d: maximum number of characters.
-#: assets/js/wpfs-admin.js:2785
+#: assets/js/wpfs-admin.js:2788
 #, js-format
 msgid "Maximum custom field length is %d character"
 msgid_plural "Maximum custom field length is %d characters"
 msgstr[0] ""
 msgstr[1] ""
 
-#: assets/js/wpfs-admin.js:2817
+#: assets/js/wpfs-admin.js:2820
 msgid "Please add at least one option"
 msgstr ""
 
 #. translators: Title of the 'Edit custom field' dialog
-#: assets/js/wpfs-admin.js:2892
+#: assets/js/wpfs-admin.js:2895
 msgid "Edit custom field"
 msgstr ""
 
 #. translators: Title of the 'Add custom field' dialog
-#: assets/js/wpfs-admin.js:2894
+#: assets/js/wpfs-admin.js:2897
 msgid "Add custom field"
 msgstr ""
 
 #. translators: Title of the 'Delete custom field' dialog
-#: assets/js/wpfs-admin.js:2967
+#: assets/js/wpfs-admin.js:2970
 msgid "Delete custom field"
 msgstr ""
 
 #. translators: Error message when a form already has the most custom fields allowed. %d: maximum number of custom fields.
-#: assets/js/wpfs-admin.js:3034
+#: assets/js/wpfs-admin.js:3037
 #, js-format
 msgid "You can add at most %d custom field"
 msgid_plural "You can add at most %d custom fields"
@@ -9339,20 +9434,20 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: Unit after the trial period input of a subscription plan, as in "7 days".
-#: assets/js/wpfs-admin.js:4137
+#: assets/js/wpfs-admin.js:4155
 msgid "day"
 msgid_plural "days"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: Title of the 'Add subscription plan properties' dialog box. %s: Name of the subscription plan.
-#: assets/js/wpfs-admin.js:4157
+#: assets/js/wpfs-admin.js:4175
 #, js-format
 msgid "Set additional properties for <b>%s</b>"
 msgstr ""
 
 #. translators: Trial days label of a subscription plan. %s: Number of trial days.
-#: assets/js/wpfs-admin.js:5032
+#: assets/js/wpfs-admin.js:5054
 #, js-format
 msgid "%s-day trial"
 msgid_plural "%s-day trial"
@@ -9360,57 +9455,57 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: Label describing subscriptions which are canceled after x charges. %s: Number of recurring charges after which the subscription is canceled.
-#: assets/js/wpfs-admin.js:5051
+#: assets/js/wpfs-admin.js:5073
 #, js-format
 msgid "Canceled after %s occurrence"
 msgid_plural "Canceled after %s occurrences"
 msgstr[0] ""
 msgstr[1] ""
 
-#: assets/js/wpfs-admin.js:6456
+#: assets/js/wpfs-admin.js:6478
 msgid "Webhook URL is missing"
 msgstr ""
 
-#: assets/js/wpfs-admin.js:6471
+#: assets/js/wpfs-admin.js:6493
 msgid "Webhook test successful"
 msgstr ""
 
-#: assets/js/wpfs-admin.js:6473
-#: assets/js/wpfs-admin.js:6476
-#: assets/js/wpfs-admin.js:6477
+#: assets/js/wpfs-admin.js:6495
+#: assets/js/wpfs-admin.js:6498
+#: assets/js/wpfs-admin.js:6499
 msgid "Webhook test failed"
 msgstr ""
 
-#: assets/js/wpfs-admin.js:6622
+#: assets/js/wpfs-admin.js:6644
 msgid "Primary axis"
 msgstr ""
 
-#: assets/js/wpfs-admin.js:6640
+#: assets/js/wpfs-admin.js:6662
 msgid "Secondary axis"
 msgstr ""
 
-#: assets/js/wpfs-admin.js:6664
-#: assets/js/wpfs-admin.js:6689
+#: assets/js/wpfs-admin.js:6686
+#: assets/js/wpfs-admin.js:6711
 msgid "Revenue"
 msgstr ""
 
-#: assets/js/wpfs-admin.js:6671
-#: assets/js/wpfs-admin.js:6703
+#: assets/js/wpfs-admin.js:6693
+#: assets/js/wpfs-admin.js:6725
 msgid "Sales"
 msgstr ""
 
-#: assets/js/wpfs-admin.js:6724
-#: assets/js/wpfs-admin.js:6749
+#: assets/js/wpfs-admin.js:6746
+#: assets/js/wpfs-admin.js:6771
 msgid "Refunded Amount"
 msgstr ""
 
-#: assets/js/wpfs-admin.js:6731
-#: assets/js/wpfs-admin.js:6763
+#: assets/js/wpfs-admin.js:6753
+#: assets/js/wpfs-admin.js:6785
 msgid "Refunds"
 msgstr ""
 
 #. translators: Button text for cancelling the selected subscriptions. %d: number of selected subscriptions.
-#: assets/js/wpfs-customer-portal.js:209
+#: assets/js/wpfs-customer-portal.js:314
 #, js-format
 msgid "Cancel %d subscription"
 msgid_plural "Cancel %d subscriptions"
@@ -9418,27 +9513,27 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: Error message when instantiating the Stripe object. %s: the message of the exception thrown.
-#: assets/js/wpfs-customer-portal.js:248
-#: assets/js/wpfs.js:218
+#: assets/js/wpfs-customer-portal.js:353
+#: assets/js/wpfs.js:224
 #, js-format
 msgid "Cannot initialize Stripe: %s"
 msgstr ""
 
-#: assets/js/wpfs-customer-portal.js:596
+#: assets/js/wpfs-customer-portal.js:692
 msgid "Are you sure you'd like to cancel the selected subscriptions?"
 msgstr ""
 
-#: assets/js/wpfs-customer-portal.js:1166
+#: assets/js/wpfs-customer-portal.js:1263
 msgid "Are you sure you'd like to cancel this subscription?"
 msgstr ""
 
-#: assets/js/wpfs-customer-portal.js:1212
+#: assets/js/wpfs-customer-portal.js:1309
 msgid "Are you sure you'd like to activate this subscription again?"
 msgstr ""
 
 #. translators: Banner message of internal error when no error message is returned by the application
 #: assets/js/wpfs.js:150
-#: assets/js/wpfs.js:193
+#: assets/js/wpfs.js:199
 msgid "An internal error occurred."
 msgstr ""
 
@@ -9468,65 +9563,65 @@ msgid "Payment failed, please try again."
 msgstr ""
 
 #. translators: Title shown on the processing overlay while a payment is being completed
-#: assets/js/wpfs.js:182
+#: assets/js/wpfs.js:188
 msgid "Processing your payment…"
 msgstr ""
 
 #. translators: Title shown on the processing overlay while a card is being saved (no charge is made)
-#: assets/js/wpfs.js:185
+#: assets/js/wpfs.js:191
 msgid "Saving your card…"
 msgstr ""
 
 #. translators: Message shown on the processing overlay while a payment is being completed or a card is being saved
-#: assets/js/wpfs.js:188
+#: assets/js/wpfs.js:194
 msgid "Please don’t close or refresh this window."
 msgstr ""
 
 #. translators: Banner message when the Stripe.js library could not be loaded in the browser, for example because an ad blocker blocked it
-#: assets/js/wpfs.js:202
+#: assets/js/wpfs.js:208
 msgid "Stripe.js not loaded"
 msgstr ""
 
 #. translators: Product name used when no product name is available
-#: assets/js/wpfs.js:210
+#: assets/js/wpfs.js:216
 msgid "The selected product"
 msgstr ""
 
 #. translators: Banner title of application error when instantiating the Stripe object
-#: assets/js/wpfs.js:215
+#: assets/js/wpfs.js:221
 msgid "Stripe error"
 msgstr ""
 
-#: assets/js/wpfs.js:219
+#: assets/js/wpfs.js:225
 msgid "You are not connected to Stripe. Please connect to Stripe in the plugin settings."
 msgstr ""
 
 #. translators: Tax line item label with percentage, inclusive. %1$s: Tax label (VAT, GST, Sales tax, etc), %2$s: Tax percentage.
-#: assets/js/wpfs.js:236
+#: assets/js/wpfs.js:242
 #, js-format
 msgid "%1$s (%2$s%%, inclusive)"
 msgstr ""
 
 #. translators: Tax line item label with percentage. %1$s: Tax label (VAT, GST, Sales tax, etc), %2$s: Tax percentage.
-#: assets/js/wpfs.js:239
+#: assets/js/wpfs.js:245
 #, js-format
 msgid "%1$s (%2$s%%)"
 msgstr ""
 
 #. translators: Tax line item label, inclusive. %s: Tax label (VAT, GST, Sales tax, etc).
-#: assets/js/wpfs.js:242
+#: assets/js/wpfs.js:248
 #, js-format
 msgid "%s (inclusive)"
 msgstr ""
 
 #. translators: Summary of a subscription that ends after a number of charges. %1$s: how often the subscription is charged, for example "every 3 months", %2$s: number of charges, for example "12 occasions".
-#: assets/js/wpfs.js:2862
+#: assets/js/wpfs.js:2872
 #, js-format
 msgid "Subscription will be charged %1$s, for %2$s."
 msgstr ""
 
 #. translators: Number of charges after which a subscription ends, used in "Subscription will be charged every 3 months, for 12 occasions." %d: number of charges.
-#: assets/js/wpfs.js:2866
+#: assets/js/wpfs.js:2876
 #, js-format
 msgid "%d occasion"
 msgid_plural "%d occasions"
@@ -9534,7 +9629,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: Summary of a daily subscription that ends after a number of charges. %d: number of charges.
-#: assets/js/wpfs.js:2874
+#: assets/js/wpfs.js:2884
 #, js-format
 msgid "Subscription will be charged every day, for %d occasion."
 msgid_plural "Subscription will be charged every day, for %d occasions."
@@ -9542,7 +9637,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: Summary of a weekly subscription that ends after a number of charges. %d: number of charges.
-#: assets/js/wpfs.js:2880
+#: assets/js/wpfs.js:2890
 #, js-format
 msgid "Subscription will be charged every week, for %d occasion."
 msgid_plural "Subscription will be charged every week, for %d occasions."
@@ -9550,7 +9645,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: Summary of a monthly subscription that ends after a number of charges. %d: number of charges.
-#: assets/js/wpfs.js:2886
+#: assets/js/wpfs.js:2896
 #, js-format
 msgid "Subscription will be charged every month, for %d occasion."
 msgid_plural "Subscription will be charged every month, for %d occasions."
@@ -9558,7 +9653,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: Summary of a yearly subscription that ends after a number of charges. %d: number of charges.
-#: assets/js/wpfs.js:2892
+#: assets/js/wpfs.js:2902
 #, js-format
 msgid "Subscription will be charged every year, for %d occasion."
 msgid_plural "Subscription will be charged every year, for %d occasions."
@@ -9566,7 +9661,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: Summary of a subscription charged every few days. %d: number of days between charges.
-#: assets/js/wpfs.js:2900
+#: assets/js/wpfs.js:2910
 #, js-format
 msgid "Subscription will be charged every %d day."
 msgid_plural "Subscription will be charged every %d days."
@@ -9574,7 +9669,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: Summary of a subscription charged every few weeks. %d: number of weeks between charges.
-#: assets/js/wpfs.js:2906
+#: assets/js/wpfs.js:2916
 #, js-format
 msgid "Subscription will be charged every %d week."
 msgid_plural "Subscription will be charged every %d weeks."
@@ -9582,7 +9677,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: Summary of a subscription charged every few months. %d: number of months between charges.
-#: assets/js/wpfs.js:2912
+#: assets/js/wpfs.js:2922
 #, js-format
 msgid "Subscription will be charged every %d month."
 msgid_plural "Subscription will be charged every %d months."
@@ -9590,26 +9685,26 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: Summary of a subscription charged every few years. %d: number of years between charges.
-#: assets/js/wpfs.js:2918
+#: assets/js/wpfs.js:2928
 #, js-format
 msgid "Subscription will be charged every %d year."
 msgid_plural "Subscription will be charged every %d years."
 msgstr[0] ""
 msgstr[1] ""
 
-#: assets/js/wpfs.js:2923
+#: assets/js/wpfs.js:2933
 msgid "Subscription will be charged every day."
 msgstr ""
 
-#: assets/js/wpfs.js:2925
+#: assets/js/wpfs.js:2935
 msgid "Subscription will be charged every week."
 msgstr ""
 
-#: assets/js/wpfs.js:2927
+#: assets/js/wpfs.js:2937
 msgid "Subscription will be charged every month."
 msgstr ""
 
-#: assets/js/wpfs.js:2929
+#: assets/js/wpfs.js:2939
 msgid "Subscription will be charged every year."
 msgstr ""
 

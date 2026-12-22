@@ -56,7 +56,8 @@ abstract class PaymentFormValidator extends FormValidator {
         $result = PHP_INT_MAX;
 
         foreach( $formModel->getOnetimeProducts() as $product ) {
-            if ( $product['price'] < $result ) {
+            // A price without a fixed amount is refused by validateProducts(), not compared here.
+            if ( is_int( $product['price'] ) && $product['price'] < $result ) {
                 $result = $product['price'];
             }
         }
@@ -130,6 +131,8 @@ abstract class PaymentFormValidator extends FormValidator {
 
                 $bindingResult->addFieldError( $fieldName, $fieldId, $error );
             }
+
+            $this->validateFixedPrices( $bindingResult, PaymentFormViewConstants::FIELD_FORM_ONETIME_PRODUCTS_ERROR, $formModel->getOnetimeProducts() );
         }
     }
 

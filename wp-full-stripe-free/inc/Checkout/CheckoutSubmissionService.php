@@ -247,7 +247,8 @@ class CheckoutSubmissionService {
 	 * can reach the same submission at the same moment; only the run holding it completes it.
 	 *
 	 * @param string|null $submitHash
-	 * @param string|null $submitStatus The Checkout session's status the return URL carries.
+	 * @param string|null $submitStatus The link of Stripe's page the customer came back through: success, or the Back
+	 *                                  link. Only the session read from Stripe says whether they paid.
 	 *
 	 * @return string Where to send the customer: the home page when the submission is unknown, as for an old link
 	 *                after the submission was deleted.
@@ -271,71 +272,96 @@ class CheckoutSubmissionService {
 			if ( self::isSubmitEntryCompleted( $popupFormSubmit ) ) {
 				$this->logger->debug( __FUNCTION__, 'Submit entry already processed (status=' . $popupFormSubmit->status . '), redirect to=' . $popupFormSubmit->referrer );
 
-				return $popupFormSubmit->referrer;
-			}
-
-			if ( self::CHECKOUT_SESSION_STATUS_SUCCESS !== $submitStatus ) {
-				$this->updateSubmitEntryWithCancelled( $popupFormSubmit );
-				$this->logger->debug( __FUNCTION__, 'Submit entry cancelled, redirect to=' . $popupFormSubmit->referrer );
-
-				return $popupFormSubmit->referrer;
-			}
-
-			// The client reaches the account of the site's mode only: a return after the admin switched it leaves the
-			// submission, without counting an error, for the recovery run in its mode.
-			$liveMode = $this->options->get( Options::OPTION_API_MODE ) === Main::STRIPE_API_MODE_LIVE;
-			if ( isset( $popupFormSubmit->liveMode ) && (bool) $popupFormSubmit->liveMode !== $liveMode ) {
-				$this->logger->debug( __FUNCTION__, 'Submit entry of the other mode than the site, left for the recovery, redirect to=' . $popupFormSubmit->referrer );
-				$this->updateSubmitEntryForRecovery( $popupFormSubmit );
-
-				return $popupFormSubmit->referrer;
+				return self::returnUrl( $popupFormSubmit );
 			}
 
 			if ( ! $this->lockSubmitEntry( $popupFormSubmit, $this->returnLockTimeout ) ) {
 				$this->logger->debug( __FUNCTION__, 'Another run is completing the submit entry, redirect to=' . $popupFormSubmit->referrer );
 
-				return $popupFormSubmit->referrer;
+				return self::returnUrl( $popupFormSubmit );
 			}
 			try {
-				return $this->completeLockedReturnedSubmission( $popupFormSubmit );
+				return $this->completeLockedReturnedSubmission( $popupFormSubmit, $submitStatus );
 			} catch ( \Throwable $ex ) {
 				// The customer finished Checkout, so a later run of the recovery completes it.
 				$this->logger->error( __FUNCTION__, 'Error completing the checkout session, left for the recovery', $ex );
 				$this->updateSubmitEntryForRecovery( $popupFormSubmit, $ex->getMessage() );
 
-				return $popupFormSubmit->referrer;
+				return self::returnUrl( $popupFormSubmit );
 			} finally {
 				$this->unlockSubmitEntry( $popupFormSubmit );
 			}
 		} catch ( \Throwable $ex ) {
 			$this->logger->error( __FUNCTION__, 'Error handling the checkout session', $ex );
 
-			return is_null( $popupFormSubmit ) ? home_url() : $popupFormSubmit->referrer;
+			return is_null( $popupFormSubmit ) ? home_url() : self::returnUrl( $popupFormSubmit );
 		}
 	}
 
 	/**
 	 * @param CheckoutFormSubmit $popupFormSubmit A submission this run holds.
+	 * @param string $submitStatus The link of Stripe's page the customer came back through.
 	 *
 	 * @return string Where to send the customer.
 	 * @throws \Exception
 	 */
-	private function completeLockedReturnedSubmission( $popupFormSubmit ) {
+	private function completeLockedReturnedSubmission( $popupFormSubmit, $submitStatus ) {
 		// Another run may have completed it while this one waited.
 		$freshSubmit = $this->retrieveSubmitEntry( $popupFormSubmit->hash );
 		if ( is_object( $freshSubmit ) && self::isSubmitEntryCompleted( $freshSubmit ) ) {
 			$this->logger->debug( __FUNCTION__, 'Submit entry processed meanwhile (status=' . $freshSubmit->status . '), redirect to=' . $popupFormSubmit->referrer );
 
-			return $popupFormSubmit->referrer;
+			return self::returnUrl( $popupFormSubmit );
 		}
 
-		$checkoutSession = $this->retrieveCheckoutSession( $popupFormSubmit->checkoutSessionId );
+		$isSuccessLink = self::CHECKOUT_SESSION_STATUS_SUCCESS === $submitStatus;
+
+		// The client reaches the account of the site's mode only: a return after the admin switched it leaves the
+		// submission, without counting an error, for the recovery run in its mode. The Back link cancels it, as the
+		// customer asked.
+		$liveMode = $this->options->get( Options::OPTION_API_MODE ) === Main::STRIPE_API_MODE_LIVE;
+		if ( isset( $popupFormSubmit->liveMode ) && (bool) $popupFormSubmit->liveMode !== $liveMode ) {
+			if ( ! $isSuccessLink ) {
+				return $this->cancelReturnedSubmission( $popupFormSubmit );
+			}
+			$this->logger->debug( __FUNCTION__, 'Submit entry of the other mode than the site, left for the recovery, redirect to=' . $popupFormSubmit->referrer );
+			$this->updateSubmitEntryForRecovery( $popupFormSubmit );
+
+			return self::returnUrl( $popupFormSubmit );
+		}
+
+		try {
+			$checkoutSession = $this->retrieveCheckoutSession( $popupFormSubmit->checkoutSessionId );
+		} catch ( \Throwable $ex ) {
+			if ( $isSuccessLink ) {
+				throw $ex;
+			}
+			$this->logger->error( __FUNCTION__, 'Cannot read the checkout session for the Back link, cancelling the submit entry', $ex );
+
+			return $this->cancelReturnedSubmission( $popupFormSubmit );
+		}
 		self::keepSessionSubscription( $checkoutSession );
+
+		// Anyone holding the submission's hash can open either link, also after a declined card or an abandoned 3-D
+		// Secure step, and the Back link after paying in another tab, so only Stripe says whether the customer
+		// finished the session.
+		if ( ! self::isSessionComplete( $checkoutSession ) ) {
+			if ( ! $isSuccessLink || ( isset( $checkoutSession->status ) && \StripeWPFS\Stripe\Checkout\Session::STATUS_EXPIRED === $checkoutSession->status ) ) {
+				return $this->cancelReturnedSubmission( $popupFormSubmit );
+			}
+			// The recovery completes it if the customer pays later. No error is counted, so that repeated visits
+			// can't make the recovery give up on it.
+			$this->updateSubmitEntryForRecovery( $popupFormSubmit );
+			$this->logger->debug( __FUNCTION__, 'Checkout session not complete, left for the recovery: ' . $checkoutSession->id );
+
+			return self::returnUrl( $popupFormSubmit );
+		}
+
 		$formModelAndChargeHandler = $this->createFormModelAndChargeHandler( $popupFormSubmit->formType );
 		if ( is_null( $formModelAndChargeHandler ) ) {
 			$this->logger->debug( __FUNCTION__, "Cannot find handler and form model for form type '" . $popupFormSubmit->formType . "'." );
 
-			return $popupFormSubmit->referrer;
+			return self::returnUrl( $popupFormSubmit );
 		}
 		list( $formModel, $checkoutChargeHandler ) = $formModelAndChargeHandler;
 
@@ -344,7 +370,7 @@ class CheckoutSubmissionService {
 			$this->updateSubmitEntryWithAlreadyProcessed( $popupFormSubmit );
 			$this->logger->debug( __FUNCTION__, 'Checkout session already recorded: ' . $checkoutSession->id . ', redirect to=' . $popupFormSubmit->referrer );
 
-			return $popupFormSubmit->referrer;
+			return self::returnUrl( $popupFormSubmit );
 		}
 
 		$chargeResult = $this->chargeCheckoutSession( $formModel, $checkoutChargeHandler, $popupFormSubmit, $checkoutSession );
@@ -352,14 +378,39 @@ class CheckoutSubmissionService {
 			$this->updateSubmitEntryWithFailed( $popupFormSubmit, $chargeResult->getMessageTitle(), $chargeResult->getMessage() );
 			$this->logger->debug( __FUNCTION__, 'Submit entry failed, redirect to=' . $popupFormSubmit->referrer );
 
-			return $popupFormSubmit->referrer;
+			return self::returnUrl( $popupFormSubmit );
 		}
 
 		$this->updateSubmitEntryWithSuccess( $popupFormSubmit, $chargeResult->getMessageTitle(), $chargeResult->getMessage() );
-		$redirectURL = $chargeResult->isRedirect() ? $chargeResult->getRedirectURL() : $popupFormSubmit->referrer;
+		$redirectURL = $chargeResult->isRedirect() ? $chargeResult->getRedirectURL() : self::returnUrl( $popupFormSubmit );
 		$this->logger->debug( __FUNCTION__, 'Submit entry successfully processed, redirect to=' . $redirectURL );
 
 		return $redirectURL;
+	}
+
+	/**
+	 * Cancels a submission whose customer left Stripe's page with its Back link, or whose session expired.
+	 *
+	 * @param CheckoutFormSubmit $popupFormSubmit
+	 *
+	 * @return string Where to send the customer.
+	 * @throws \Exception
+	 */
+	private function cancelReturnedSubmission( $popupFormSubmit ): string {
+		$this->updateSubmitEntryWithCancelled( $popupFormSubmit );
+		$this->logger->debug( __FUNCTION__, 'Submit entry cancelled, redirect to=' . $popupFormSubmit->referrer );
+
+		return self::returnUrl( $popupFormSubmit );
+	}
+
+	/**
+	 * The page the customer submitted the form from, to send them back to. The browser posts it, and submissions saved
+	 * before FormModel checked it on submit may name another site, so it is checked again here.
+	 *
+	 * @param CheckoutFormSubmit $popupFormSubmit
+	 */
+	private static function returnUrl( $popupFormSubmit ): string {
+		return wp_validate_redirect( $popupFormSubmit->referrer, home_url() );
 	}
 
 	/**
@@ -728,9 +779,7 @@ class CheckoutSubmissionService {
 		$checkoutSession = $this->retrieveCheckoutSession( $popupFormSubmit->checkoutSessionId );
 		self::keepSessionSubscription( $checkoutSession );
 
-		// Stripe sends the customer back once the session is complete, as the return records it, whatever it charged:
-		// a trial or a saved card charges nothing, and a bank debit is still processing.
-		if ( ! isset( $checkoutSession->status ) || \StripeWPFS\Stripe\Checkout\Session::STATUS_COMPLETE !== $checkoutSession->status ) {
+		if ( ! self::isSessionComplete( $checkoutSession ) ) {
 			return null;
 		}
 
@@ -761,6 +810,17 @@ class CheckoutSubmissionService {
 		$this->updateSubmitEntryWithSuccess( $popupFormSubmit, $chargeResult->getMessageTitle(), $chargeResult->getMessage() );
 
 		return self::PROCESS_RESULT_SET_TO_SUCCESS;
+	}
+
+	/**
+	 * Whether the customer finished the session, so that the return and the recovery record it. Stripe sends the
+	 * customer back once it is complete, whatever it charged: a trial or a saved card charges nothing, a promotion code
+	 * can make it free, and a bank debit is still processing.
+	 *
+	 * @param \StripeWPFS\Stripe\Checkout\Session $checkoutSession
+	 */
+	private static function isSessionComplete( $checkoutSession ): bool {
+		return isset( $checkoutSession->status ) && \StripeWPFS\Stripe\Checkout\Session::STATUS_COMPLETE === $checkoutSession->status;
 	}
 
 	/**
@@ -1028,8 +1088,9 @@ class CheckoutSubmissionService {
 	}
 
 	/**
-	 * Leaves a submission whose completion failed on the customer's return, or that the return can't read in the site's
-	 * mode, for the recovery, and tells the customer until it completes it.
+	 * Leaves a submission whose completion failed on the customer's return, that the return can't read in the site's
+	 * mode, or whose session Stripe doesn't report complete yet, for the recovery, and tells the customer until it
+	 * completes it.
 	 *
 	 * @param object{hash: string, processedWithError: string|null} $popupFormSubmit
 	 * @param string|null $errorMessage The error to count, none when null.
@@ -1041,6 +1102,8 @@ class CheckoutSubmissionService {
 		return $this->db->update_popup_form_submit_by_hash(
 			$popupFormSubmit->hash,
 			( is_null( $errorMessage ) ? [] : self::getErrorCountFields( $popupFormSubmit, $errorMessage ) ) + [
+				// Also after the customer left Stripe's page with its Back link: the recovery reads only pending ones.
+				'status' => self::POPUP_FORM_SUBMIT_STATUS_PENDING,
 				/* translators: Banner title shown on the form while a Checkout payment is being confirmed */
 				'lastMessageTitle' => __( 'Thanks!', 'wp-full-stripe-free' ),
 				/* translators: Banner message shown on the form while a Checkout payment is being confirmed */

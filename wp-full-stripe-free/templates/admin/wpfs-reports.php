@@ -20,7 +20,8 @@ $has_donation_forms = count( $data->donation_forms ) > 0;
         <?php include('partials/wpfs-header.php'); ?>
         <?php include('partials/wpfs-announcement.php'); ?>
 
-        <form name="wpfs-filter-reports" action="<?php echo $pageUrl; ?>" method="post">
+        <form name="wpfs-filter-reports" action="<?php echo esc_url( $pageUrl ); ?>" method="post">
+            <?php wp_nonce_field( Menu::NONCE_ACTION_REPORTS_FILTER, Menu::PARAM_NAME_REPORTS_FILTER_NONCE, false ); ?>
             <div class="wpfs-page-controls">
                 <div class="wpfs-form-group">
                     <label class="wpfs-form-label" for="<?php echo Menu::PARAM_NAME_REPORTS_FILTER; ?>"><?php esc_html_e( 'Date Range', 'wp-full-stripe-free' ); ?></label>
@@ -40,12 +41,12 @@ $has_donation_forms = count( $data->donation_forms ) > 0;
 
                 <div class="wpfs-form-group wpfs-hidden">
                     <label class="wpfs-form-label" for="<?php echo Menu::PARAM_NAME_REPORTS_START_DATE; ?>"><?php esc_html_e( 'Start Date', 'wp-full-stripe-free' ); ?></label>
-                    <input type="date" name="<?php echo Menu::PARAM_NAME_REPORTS_START_DATE; ?>" id="<?php echo Menu::PARAM_NAME_REPORTS_START_DATE; ?>" value="<?php echo $startDate; ?>" class="wpfs-form-control" />
+                    <input type="date" name="<?php echo Menu::PARAM_NAME_REPORTS_START_DATE; ?>" id="<?php echo Menu::PARAM_NAME_REPORTS_START_DATE; ?>" value="<?php echo esc_attr( (string) $startDate ); ?>" class="wpfs-form-control" />
                 </div>
 
                 <div class="wpfs-form-group wpfs-hidden">
                     <label class="wpfs-form-label" for="<?php echo Menu::PARAM_NAME_REPORTS_END_DATE; ?>"><?php esc_html_e( 'End Date', 'wp-full-stripe-free' ); ?></label>
-                    <input type="date" name="<?php echo Menu::PARAM_NAME_REPORTS_END_DATE; ?>" id="<?php echo Menu::PARAM_NAME_REPORTS_END_DATE; ?>" value="<?php echo $endDate; ?>" class="wpfs-form-control" />
+                    <input type="date" name="<?php echo Menu::PARAM_NAME_REPORTS_END_DATE; ?>" id="<?php echo Menu::PARAM_NAME_REPORTS_END_DATE; ?>" value="<?php echo esc_attr( (string) $endDate ); ?>" class="wpfs-form-control" />
                 </div>
 
                 <div class="wpfs-form-group">

@@ -21,4 +21,4 @@ if (file_exists(__DIR__ . '/../includes/stripe/autoload.php')) {
 }
 
 require_once __DIR__ . '/composer/autoload_real.php';
-return ComposerAutoloaderInit67822097ceb75535a2c233a4e3b2bd2b::getLoader();
+return ComposerAutoloaderInit287b712d275ab8aea6e1902d66f6ebec::getLoader();

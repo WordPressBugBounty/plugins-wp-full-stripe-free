@@ -42,11 +42,16 @@ abstract class PaymentFormModel extends FormModel
 
 		$this->bindTaxDataByArray($postData);
 
-		$this->prepareStripeCouponAndProduct();
+		if ($this->isStripeLookupAllowed()) {
+			$this->prepareStripeCouponAndProduct();
+		}
 
 		if (isset($this->__validator)) {
 			$this->__validator->validate($bindingResult, $this);
 		}
+		// Validation drops them before it checks the tax fields. Also a request whose validation stops earlier, such as
+		// one completing a charged draft after its captcha expired, takes no tax ID the form doesn't collect.
+		$this->dropUncollectedTaxId();
 
 		$this->afterBind();
 

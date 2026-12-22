@@ -2,19 +2,27 @@
 
 namespace ThemeIsle\WPFullPay\Webhooks;
 
+use ThemeIsle\WPFullPay\Logging\Logger;
 use ThemeIsle\WPFullPay\Main;
+use ThemeIsle\WPFullPay\Stripe;
 
 abstract class InvoiceEventProcessor extends EventProcessor
 {
 
 	const INVOICE_ITEM_TYPE_SUBSCRIPTION = 'subscription';
 
+	/** Marks a first invoice counted as created when its subscriber was saved, in the subscriber's processed event IDs. */
+	const COUNTED_CREATED_MARK = 'invoice-created:';
+
+	/** Marks a first invoice counted as paid when its subscriber was saved, in the subscriber's processed event IDs. */
+	const COUNTED_PAID_MARK = 'invoice-paid:';
+
 	protected function findSubscriptionIdInLine($event, $line)
 	{
 		$stripeSubscriptionId = null;
 		$stripeSubscriptionIdSource = null;
 		if ($this->isEventApiVersionAtLeast($event, self::STRIPE_API_VERSION_2018_05_21)) {
-			if ($this->isSubscriptionLine($line)) {
+			if (self::isSubscriptionLine($line)) {
 				$stripeSubscriptionId = $line->parent->subscription_item_details->subscription ?? $line->subscription;
 				$stripeSubscriptionIdSource = 'subscription';
 			}
@@ -42,12 +50,86 @@ abstract class InvoiceEventProcessor extends EventProcessor
 	/**
 	 * Basil (2025-03-31) moved the line type and subscription under `parent`.
 	 *
-	 * @param \StripeWPFS\Stripe\StripeObject $line
+	 * @param object $line An invoice line, as a webhook or the subscription's creation returned it.
 	 */
-	private function isSubscriptionLine(\StripeWPFS\Stripe\StripeObject $line): bool
+	private static function isSubscriptionLine(object $line): bool
 	{
 		return isset($line->parent->subscription_item_details)
 			|| self::INVOICE_ITEM_TYPE_SUBSCRIPTION === ($line->type ?? null);
+	}
+
+	/**
+	 * Whether the invoice bills one of its subscription's periods, which the subscriber's counts and charge limit
+	 * count. A renewal does. A first invoice does when it charges for the period: a trial, or a billing anchor
+	 * without proration, bills it $0. An invoice for a change of plan, sent by hand or at a usage threshold bills
+	 * none. Invoices without a billing reason, of API versions before 2018-05-21, count as they always did, as do those
+	 * with the legacy `subscription` reason, which Stripe no longer uses since May 2018.
+	 *
+	 * @param object $invoice An invoice, as a webhook or the subscription's creation returned it.
+	 */
+	public static function isInstallmentInvoice(object $invoice): bool
+	{
+		$billingReason = $invoice->billing_reason ?? null;
+		if (
+			is_null($billingReason)
+			|| \StripeWPFS\Stripe\Invoice::BILLING_REASON_SUBSCRIPTION === $billingReason
+			|| \StripeWPFS\Stripe\Invoice::BILLING_REASON_SUBSCRIPTION_CYCLE === $billingReason
+		) {
+			return true;
+		}
+		if (\StripeWPFS\Stripe\Invoice::BILLING_REASON_SUBSCRIPTION_CREATE !== $billingReason) {
+			return false;
+		}
+
+		foreach ($invoice->lines->data ?? [] as $line) {
+			// A line's amount is before its discounts and the customer's credit, so a free coupon still bills the period.
+			if (self::isSubscriptionLine($line) && 0 !== (int) ($line->amount ?? 0)) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * The counts a subscriber is saved with. Stripe charges a saved card while it creates the subscription, and the
+	 * first invoice's webhooks can come before the subscriber is saved and find none, so it's counted here instead.
+	 * Its marks keep a later delivery from counting it again.
+	 *
+	 * @param object|null $invoice The subscription's first invoice, as creating the subscription returned it.
+	 * @param bool $paidSince Whether its payment succeeded since $invoice was read.
+	 *
+	 * @return array{invoiceCreatedCount?: int, chargeCurrentCount?: int, processedStripeEventIDs?: string} None for
+	 *         an invoice that bills no installment.
+	 */
+	public static function countsOfFirstInvoice(?object $invoice, bool $paidSince = false): array
+	{
+		if (is_null($invoice) || empty($invoice->id) || !self::isInstallmentInvoice($invoice)) {
+			return [];
+		}
+
+		$counts = ['invoiceCreatedCount' => 1];
+		$marks = [self::COUNTED_CREATED_MARK . $invoice->id];
+		if ($paidSince || \StripeWPFS\Stripe\Invoice::STATUS_PAID === ($invoice->status ?? null)) {
+			$counts['chargeCurrentCount'] = 1;
+			$marks[] = self::COUNTED_PAID_MARK . $invoice->id;
+		}
+
+		return $counts + ['processedStripeEventIDs' => (string) wp_json_encode($marks)];
+	}
+
+	/**
+	 * Whether the subscriber was saved with the invoice counted already, by countsOfFirstInvoice().
+	 *
+	 * @param object{processedStripeEventIDs: string|null} $wpfsSubscriber
+	 * @param self::COUNTED_CREATED_MARK|self::COUNTED_PAID_MARK $mark
+	 * @param object $invoice The event's invoice.
+	 */
+	protected function wasCountedWhenSaved($wpfsSubscriber, string $mark, object $invoice): bool
+	{
+		$processedStripeEventIDs = json_decode((string) ($wpfsSubscriber->processedStripeEventIDs ?? ''));
+
+		return is_array($processedStripeEventIDs) && in_array($mark . $invoice->id, $processedStripeEventIDs, true);
 	}
 
 	/**
@@ -103,7 +185,7 @@ abstract class InvoiceEventProcessor extends EventProcessor
 	{
 		$submitHash = null;
 		if ($this->isEventApiVersionAtLeast($event, self::STRIPE_API_VERSION_2018_05_21)) {
-			if ($this->isSubscriptionLine($line)) {
+			if (self::isSubscriptionLine($line)) {
 				if (isset($line->metadata) && isset($line->metadata->client_reference_id)) {
 					$submitHash = $line->metadata->client_reference_id;
 				}
@@ -206,17 +288,58 @@ abstract class InvoiceEventProcessor extends EventProcessor
 	protected function scheduleSubscriptionEnd(object $wpfsSubscriber, LiveModeAwareEventProcessorContext $context): void
 	{
 		$stripeSubscription = $context->getStripe()->retrieveSubscription($wpfsSubscriber->stripeSubscriptionID);
+		self::cancelAtPeriodEnd($context->getStripe(), $wpfsSubscriber->stripeCustomerID, $wpfsSubscriber->stripeSubscriptionID, $stripeSubscription, $this->logger);
+	}
+
+	/**
+	 * Schedules the end of a subscription saved with the payment that reaches its limit counted, as a counted payment
+	 * does: that payment's webhook came before the subscriber was saved and found none, so nothing else schedules it
+	 * (#842). A failure is logged, not thrown: the payment is taken, and the next invoice's webhook still ends the
+	 * subscription. A refused end isn't retried: Stripe keeps the next invoice a draft until its invoice.created is
+	 * answered, for up to 72 hours, so a second payment also needs every delivery of that webhook to fail.
+	 *
+	 * @param Stripe $stripe
+	 * @param string $stripeCustomerId
+	 * @param object $stripeSubscription The subscription, as read before the subscriber was saved.
+	 * @param int|numeric-string|null $chargeMaximumCount The plan's number of payments, 0 when it has no limit.
+	 * @param array{chargeCurrentCount?: int} $firstInvoiceCounts The counts the subscriber was saved with, from
+	 *        countsOfFirstInvoice().
+	 */
+	public static function scheduleEndIfSavedAtLimit($stripe, $stripeCustomerId, object $stripeSubscription, $chargeMaximumCount, array $firstInvoiceCounts, Logger $logger): void
+	{
+		$chargeMaximumCount = (int) $chargeMaximumCount;
+		if ($chargeMaximumCount <= 0 || ($firstInvoiceCounts['chargeCurrentCount'] ?? 0) < $chargeMaximumCount) {
+			return;
+		}
+
+		try {
+			self::cancelAtPeriodEnd($stripe, $stripeCustomerId, $stripeSubscription->id, $stripeSubscription, $logger);
+		} catch (\Exception $ex) {
+			$logger->error(__FUNCTION__, "Cannot schedule the end of subscription '{$stripeSubscription->id}'.", $ex);
+		}
+	}
+
+	/**
+	 * @param Stripe $stripe
+	 * @param string $stripeCustomerId
+	 * @param string $stripeSubscriptionId
+	 * @param object|null $stripeSubscription
+	 *
+	 * @throws \Exception
+	 */
+	private static function cancelAtPeriodEnd($stripe, $stripeCustomerId, $stripeSubscriptionId, $stripeSubscription, Logger $logger): void
+	{
 		if (
 			!empty($stripeSubscription->cancel_at_period_end)
 			|| (isset($stripeSubscription->status) && \StripeWPFS\Stripe\Subscription::STATUS_CANCELED === $stripeSubscription->status)
 		) {
-			$this->logger->debug(__FUNCTION__, "subscription '{$wpfsSubscriber->stripeSubscriptionID}' already ends");
+			$logger->debug(__FUNCTION__, "subscription '{$stripeSubscriptionId}' already ends");
 
 			return;
 		}
 
-		$this->logger->debug(__FUNCTION__, "maximum charge count reached, cancelling subscription '{$wpfsSubscriber->stripeSubscriptionID}' at period end");
-		$context->getStripe()->cancelSubscription($wpfsSubscriber->stripeCustomerID, $wpfsSubscriber->stripeSubscriptionID, true, $stripeSubscription);
+		$logger->debug(__FUNCTION__, "maximum charge count reached, cancelling subscription '{$stripeSubscriptionId}' at period end");
+		$stripe->cancelSubscription($stripeCustomerId, $stripeSubscriptionId, true, $stripeSubscription);
 	}
 
 	/**

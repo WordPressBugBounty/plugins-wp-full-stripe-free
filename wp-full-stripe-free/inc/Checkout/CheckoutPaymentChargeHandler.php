@@ -2,7 +2,6 @@
 
 namespace ThemeIsle\WPFullPay\Checkout;
 
-use ThemeIsle\WPFullPay\Context\FindStripeCustomerAddOn;
 use ThemeIsle\WPFullPay\Customer\CreateOneTimeInvoiceOptions;
 use ThemeIsle\WPFullPay\Customer\OneTimeInvoiceCreatorAddOn;
 use ThemeIsle\WPFullPay\Forms\Models\CheckoutPaymentFormModel;
@@ -24,7 +23,6 @@ class CheckoutPaymentChargeHandler extends CheckoutChargeHandler
 {
     use CheckoutTaxTools;
     use CheckoutInvoiceTools;
-    use FindStripeCustomerAddOn;
     use OneTimeInvoiceCreatorAddOn;
 
     /**
@@ -73,18 +71,23 @@ class CheckoutPaymentChargeHandler extends CheckoutChargeHandler
     /**
      * @param \StripeWPFS\Stripe\PaymentMethod $paymentMethod
      * @param CheckoutPaymentFormModel $formModel
+     * @param \StripeWPFS\Stripe\Checkout\Session $checkoutSession
      *
-     * @return \StripeWPFS\Stripe\Customer
+     * @return \StripeWPFS\Stripe\Customer|null None when the card was set up for a customer the session may not change.
      */
-    private function findOrCreateStripeCustomer(&$paymentMethod, $formModel)
+    private function findOrCreateStripeCustomer(&$paymentMethod, $formModel, $checkoutSession)
     {
         // Checkout attached the card to its Session's customer before this runs, so that customer is recorded as is.
         // Its email isn't compared with the payer's, unlike a customer found by email (#791).
         $stripeCustomer = $this->checkoutSubmissionService->retrieveStripeCustomerByPaymentMethod($paymentMethod);
-
-        if (is_null($stripeCustomer)) {
-            $stripeCustomer = $this->findStripeCustomerByEmail($paymentMethod->billing_details->email);
+        // The saved-card row would name a customer whose default card is another, as for an inline form (#835).
+        if (!is_null($stripeCustomer) && !$this->mayUpdateCustomerOfSession($checkoutSession, $stripeCustomer)) {
+            return null;
         }
+
+        // A card attached to no customer goes on a new one, as an inline save card of a payer who didn't prove the email
+        // does: Checkout proves nothing about the email the payer typed, and the merchant charges the default card of
+        // the customer the saved-card row names (#835).
         if (is_null($stripeCustomer)) {
             $metadata = $formModel->getCustomerMetadata();
             $stripeCustomer = $this->stripe->createCustomerWithPaymentMethod(
@@ -221,7 +224,9 @@ class CheckoutPaymentChargeHandler extends CheckoutChargeHandler
         $ctx = $this->getContextDataFromStripeObjects($checkoutSession, $stripeCustomer);
 
         $paymentMethod = null;
-        $this->fixCustomerNamesAndAddresses($stripeCustomer, $paymentMethod, $checkoutSession);
+        if ($this->mayUpdateCustomerOfSession($checkoutSession, $stripeCustomer)) {
+            $this->fixCustomerNamesAndAddresses($stripeCustomer, $paymentMethod, $checkoutSession);
+        }
         $formModel->setStripeCustomer($stripeCustomer, true);
         $formModel->setTransactionId(self::getFreePaymentId($checkoutSession));
 
@@ -279,8 +284,19 @@ class CheckoutPaymentChargeHandler extends CheckoutChargeHandler
             $setupIntent = $this->checkoutSubmissionService->retrieveStripeSetupIntentByCheckoutSession($checkoutSession);
             $paymentMethod = $this->checkoutSubmissionService->retrieveStripePaymentMethodBySetupIntent($setupIntent);
 
-            if (isset($paymentMethod)) {
-                $stripeCustomer = $this->findOrCreateStripeCustomer($paymentMethod, $formModel);
+            $stripeCustomer = isset($paymentMethod) ? $this->findOrCreateStripeCustomer($paymentMethod, $formModel, $checkoutSession) : null;
+            if (isset($paymentMethod) && is_null($stripeCustomer)) {
+                $this->logger->error(__FUNCTION__, sprintf('PaymentMethod %s was set up for a customer Checkout session %s may not change, refusing to save it.', $paymentMethod->id, $checkoutSession->id));
+                $chargeResult->setSuccess(false);
+                $chargeResult->setMessageTitle(
+                    /* translators: Banner title of failed transaction */
+                    __('Failed', 'wp-full-stripe-free')
+                );
+                $chargeResult->setMessage(
+                    /* translators: Banner message when a card saved through Stripe Checkout belongs to another customer */
+                    __('The card could not be saved. Please try again.', 'wp-full-stripe-free')
+                );
+            } elseif (isset($paymentMethod)) {
 
                 $formModel->setTransactionId($stripeCustomer->id);
                 $formModel->setStripePaymentMethod($paymentMethod);
@@ -342,7 +358,9 @@ class CheckoutPaymentChargeHandler extends CheckoutChargeHandler
 
             $ctx = $this->getContextDataFromStripeObjects($checkoutSession, $stripeCustomer);
 
-            $this->fixCustomerNamesAndAddresses($stripeCustomer, $paymentMethod, $checkoutSession);
+            if ($this->mayUpdateCustomerOfSession($checkoutSession, $stripeCustomer)) {
+                $this->fixCustomerNamesAndAddresses($stripeCustomer, $paymentMethod, $checkoutSession);
+            }
             $formModel->setStripeCustomer($stripeCustomer, true);
             $formModel->setStripePaymentMethod($paymentMethod);
             $formModel->setTransactionId($paymentIntent->id);

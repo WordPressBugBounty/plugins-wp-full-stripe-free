@@ -418,9 +418,14 @@ class ManagedSubscriptionEntry
         $amount = 0;
         if ($this->isDonationEntry()) {
             $amount = $this->donationAmount;
+        } elseif (!is_int($subscriptionItem->price->unit_amount)) {
+            // A price without a fixed amount (#848), such as a graduated, volume or fractional-cent one, isn't free.
+            return esc_html(
+                /* translators: Shown instead of the amount of a subscription whose Stripe price has no fixed amount */
+                __('No fixed price', 'wp-full-stripe-free')
+            );
         } else {
-            // For graduated and volume prices the amount can be null
-            $amount = is_null($subscriptionItem->price->unit_amount) ? 0 : $subscriptionItem->price->unit_amount;
+            $amount = $subscriptionItem->price->unit_amount;
         }
 
         $formattedAmount = Currencies::formatAndEscapeByMyAccount(

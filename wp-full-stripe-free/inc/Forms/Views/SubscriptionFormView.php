@@ -2,6 +2,7 @@
 
 namespace ThemeIsle\WPFullPay\Forms\Views;
 
+use ThemeIsle\WPFullPay\Exceptions\ProductWithoutFixedPriceException;
 use ThemeIsle\WPFullPay\Forms\Fields\ConfigurableFormFields;
 use ThemeIsle\WPFullPay\Forms\Fields\FormFieldConfiguration;
 use ThemeIsle\WPFullPay\Locale\Currencies;
@@ -203,6 +204,10 @@ abstract class SubscriptionFormView extends FormView implements SubscriptionForm
 				$planAmount = $selectedStripePlan->stripePlan->unit_amount;
 				$planSetupFee = $selectedStripePlan->properties->setupFee;             // todo: for legacy plans, it's in the metadata
 				$planName = $selectedStripePlan->stripePlan->product->name;
+				// The recurring product picker offered plans without a fixed amount before #848; one can't be shown.
+				if ( ! is_int( $planAmount ) ) {
+					throw ProductWithoutFixedPriceException::forForm( $this->form, (string) $planName );
+				}
 				$planInterval = $selectedStripePlan->stripePlan->recurring->interval;
 				$planIntervalCount = $selectedStripePlan->stripePlan->recurring->interval_count;
 

@@ -3,8 +3,8 @@ Contributors: themeisle
 Tags: stripe, payment forms, donations, subscriptions, credit card
 Requires at least: 5.3
 Requires PHP: 7.4
-Tested up to: 7.1
-Stable tag: 8.6.2
+Tested up to: 7.2
+Stable tag: 8.6.3
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -281,9 +281,36 @@ WP Full Pay fully supports Strong Customer Authentication (SCA) requirements for
 
 == Changelog ==
 
-#####   Version 8.6.2 (2026-11-25)
+#####   Version 8.6.3 (2026-12-22)
 
-- Updated dependencies
+- Fixed unlicensed Checkout payments avoiding the platform fee.
+- Fixed invoices without an amount bypassing the platform fee.
+- Fixed payment secrets and payer details leaking into platform logs.
+- Fixed legacy Stripe connect redirecting merchants to unverified addresses after the cutoff.
+- Fixed JPY inline payment forms hiding card fields on load.
+- Fixed forged request IDs switching platform requests to another account or mode.
+- Fixed one-time donations using another forms payment details.
+- Fixed one-time donations creating paid invoices before payment succeeded.
+- Fixed webhooks processing forged deliveries as another event type.
+- Fixed payment forms accepting Stripe prices without a fixed amount.
+- Added a confirmation page before removing Stripe account access.
+- Fixed old site credentials staying active after Stripe dashboard removal.
+- Fixed the customer portal running outside requests, expired sessions, and cached pages
+- Fixed customer portal pages being cached with private data.
+- Fixed SetupIntent creation skipping reCAPTCHA for subscription and unknown forms.
+- Fixed inline save-card forms to save cards only after successful authentication.
+- Fixed plugin and theme commands ending silently after activation
+- Fixed installment plans ending early and blocked their plan changes in the portal.
+- Fixed subscriptions billing another customers default card instead of the submitted card.
+- Fixed anonymous payments overwriting another customers name, address and default card.
+- Fixed repeated receipts and webhooks when resending an inline subscription completion.
+- Fixed repriced inline payments marked paid at the old amount.
+- Fixed hidden coupon and tax ID values applying on inline forms.
+- Fixed guessable thank-you page keys that exposed payer details to anonymous visitors.
+- Fixed Checkout return links redirecting visitors to external websites.
+- Fixed reports, forms, coupons, and thank-you pages showing text as HTML.
+- Fixed unpaid Checkout returns showing success and sending receipts.
+- Fixed the translation check for pull requests with string changes.
 
 
 
